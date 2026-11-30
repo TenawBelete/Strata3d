@@ -99,7 +99,8 @@ export async function start(S, name) {
   ui.status('Loading the capture and the map…');
   let haveSplat = true;
   try { await mesh.initialized; } catch (e) { haveSplat = false; mesh.visible = false; ui.status('Could not load the capture file.'); }
-  ui.versions(versions, vi, i => setVersion(i));
+  let manual = false;                                 // the person picked a version: leave it alone
+  ui.versions(versions, vi, i => { manual = true; setVersion(i); });
 
   async function setVersion(i) {
     if (!versions || i === vi) return;
@@ -108,8 +109,28 @@ export async function start(S, name) {
     await next.initialized;
     const old = mesh; mesh = next; vi = i; place(lift); mesh.visible = visible;
     splatScene.add(mesh); splatScene.remove(old); old.dispose && old.dispose();
-    api.mesh = mesh; ui.versions(versions, vi, setVersion); ui.stats(stats()); ui.status('');
+    api.mesh = mesh; ui.versions(versions, vi, k => { manual = true; setVersion(k); }); ui.stats(stats()); ui.status('');
   }
+
+  // ---- smooth walking: on a machine that can't draw the full build fast enough on foot, switch once to its
+  // light build (same capture, the most visible third of the points). Picking a version by hand turns this off.
+  (function smooth() {
+    let frames = 0, since = performance.now(), done = false;
+    const tick = () => {
+      const w = S.walk, onFoot = w.on && w.mode === 'run' && w.h < 8 && mesh.visible;
+      if (!onFoot || manual || done || !versions) { frames = 0; since = performance.now(); }
+      else if (++frames, performance.now() - since > 4000) {
+        const fps = frames*1000/(performance.now() - since); frames = 0; since = performance.now();
+        if (fps < 24) {
+          done = true;
+          const cur = versions[vi].v, li = versions.findIndex(v => (/^Light build of v(\d+)/.exec(v.note || '') || [])[1] == cur);
+          if (li >= 0) setVersion(li).then(() => ui.status('Light build for smooth walking (' + Math.round(fps) + ' fps on the full one) · B or the list to change'));
+        }
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  })();
 
   // ---- height: snap to Google's ground ------------------------------------------------------------
   // The lowest surface straight down is the ground: under trees, pergolas and bridges the first hit is a roof.
@@ -217,7 +238,7 @@ export async function start(S, name) {
     cut: () => { cutWanted = !cutWanted; sync(); },
     google: () => { tiles.group.visible = !tiles.group.visible; sync(); },
     route: () => route.toggle(),
-    next: () => versions && setVersion((vi + 1) % versions.length),
+    next: () => { manual = true; versions && setVersion((vi + 1) % versions.length); },
   };
   const sync = () => ui.pressed({ splat: mesh.visible, cut: cutWanted, google: tiles.group.visible });
   ui.actions(actions, route.available, route.stops);
