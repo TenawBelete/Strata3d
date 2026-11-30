@@ -1,0 +1,22 @@
+[
+ {
+  "v": 1,
+  "file": "southbuilding.v1.spz",
+  "note": "Brush 7k steps, cropped to the capture area, sky-fog removed"
+ },
+ {
+  "v": 2,
+  "file": "southbuilding.v2.spz",
+  "note": "v1 + needles clamped to 4:1 + faint dust removed (strong)"
+ },
+ {
+  "v": 3,
+  "file": "southbuilding.v3.spz",
+  "note": "v1 + needles clamped to 8:1 + faint dust removed (gentle)"
+ },
+ {
+  "v": 4,
+  "file": "southbuilding.v4.spz",
+  "note": "Trained 30k steps (v1: 7k) + same clean-up as v3 \u00b7 942K gaussians, 23 MB \u00b7 held-out sharpness 22.6 dB (v1 21.7)"
+ }
+]

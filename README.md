@@ -11,6 +11,9 @@ The original Strata source code and documentation are available under the [MIT L
 | Earth | Explore geospatial layers and transition from globe flight to ground navigation. |
 | Plaza Mayor | Walk through a photographic courtyard and evaluate façade, pavement, and lighting quality at eye level. |
 | Capture pipeline | Convert video into a textured mesh and registered camera poses, then inspect the reconstruction from new viewpoints. |
+| 3D photo captures | Turn 150–250 phone photos into a Gaussian splat placed on the map from their GPS, and walk into it. See the [capture guide](docs/capture-guide.md). |
+| Eutopia Capture app | Android app that takes the photos hands-free with locked exposure and GPS, sends them to the Mac over Wi-Fi, and the capture appears on the map. See [phone app](docs/phone-app.md). |
+| See myself | Your own 3D self on the map at your real height (key P): a friend photographs you standing still, `Eutopia-Me.command` does the rest. See [capture yourself](docs/capture-me.md). |
 
 The browser application and capture builder are separate. Existing captures can be viewed in a modern WebGL browser. Producing new captures requires the RealityKit toolchain described below.
 
@@ -34,10 +37,13 @@ Click inside the 3D view before using the keyboard. If you just used a search fi
 | Earth · Run | W/A/S/D | Drag or use Left/Right to turn | Hold Shift to sprint; Space jumps; use **Take off** to return to flight |
 | Photographic courtyard | W/A/S/D | Drag or use Left/Right to turn | Hold Shift to move faster in the square; Space jumps in courtyard Run mode |
 | Explore captures | W/A/S/D; Q descends, E rises | Drag or use Left/Right to turn | **Return to camera start** restores the opening camera |
+| 3D photo capture | G walks where the photos were taken, then W/A/S/D | Drag | H capture on/off, T map on/off, V overview, B next version |
 
 ## Reconstruct a new take
 
 The capture builder requires macOS 14 or later on hardware that supports RealityKit Object Capture, Xcode Command Line Tools, Python 3.11+, and FFmpeg. Set `FFMPEG` to select a specific executable or `SDKROOT` to select a compatible SDK.
+
+For browser upload, run `python3 tools/capture/serve.py` and open the printed address. Expand **Build from video**, choose a MOV, MP4, M4V or WebM file, enter the credit, and select **Upload and reconstruct**. The Mac processes one take at a time at two frames per second. Keep the job URL to resume viewing progress after refreshing. Select **Walk through this capture** when ready. Use **Next camera** and **Show source frame** to inspect the result. Uploaded footage is discarded after processing. Logs and job status are stored under `.capture-jobs/`, reconstructed packages under `captures/take-*/`. These local outputs are ignored by Git. The upload service binds to loopback. Public static deployments continue to serve reviewed captures. Earth alignment uses the separate landmark registration step below.
 
 Start with one shopfront, arch or paving section. Film one continuous pass at native resolution. Walk sideways as well as forwards, return along a different path, and keep the same stonework in consecutive frames. Include both sides of columns, corners and recesses. Capture the façade and ground from several distances under consistent light. Moving crowds, edits, zoom changes and rotation from one fixed spot reduce usable coverage. Reserve a few separately captured viewpoints for checking the result.
 
@@ -46,7 +52,7 @@ python3 tools/capture/build.py "/path/to/your-take.mov" arcade-v1 \
   --fps 2 --detail medium --source "Creator, location, date, and footage rights"
 ```
 
-Open `capture.html?scene=arcade-v1` on the same server. Drag to turn, use WASD to translate and Q/E to change height. Return to camera start restores the estimated opening camera. Coordinates and movement speed are relative to the reconstruction. Survey scale, alignment with Earth and collision surfaces need independent measurements before treating the result as a mapped walk.
+Open `capture.html?scene=arcade-v1` on the same server. Drag to turn, use WASD to translate and Q/E to change height. Return to camera start restores the estimated opening camera. Coordinates and movement speed are relative to the reconstruction. To fit survey scale, align the capture to building and terrain landmarks, and verify it against independent checkpoints, follow [Place a video reconstruction on Earth](docs/mapped-captures.md). Collision surfaces require a separate review.
 
 The builder extracts sequential full-resolution JPEGs, asks RealityKit for camera poses and a textured OBJ, validates the material and texture references, and writes the finished package to `captures/arcade-v1/`. It records each input SHA-256, sampling rate, frame count, detail level and toolchain versions in scene.json. A failed build leaves no selectable partial scene. Use a new scene identifier to compare revisions. The source clip is not copied. Reconstruction can vary with hardware and framework version.
 

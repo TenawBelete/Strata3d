@@ -2,6 +2,10 @@ import {buildPlazaRoad} from './plaza-road.js?v=market-villa-1';
 // Elevations rectified from Impressions from Everywhere's Madrid walking tour
 // (CC Attribution, https://youtu.be/nf77WWWmvBI, Plaza Mayor chapter).
 export async function buildPlazaInterior(T,loader,renderer){
+  // Linear-light gains measured on red masonry in the video elevations and
+  // the corresponding panorama wings; the south return uses walk-south.webp.
+  const filmGain={north:[.781,.702,.609],east:[.067,.099,.096],
+    west:[.826,.628,.539],south:[.860,.816,.701]};
   const group=new T.Group();
   const response=await fetch('data/panaderia/plaza-openings.json');
   if(!response.ok)throw new Error('Plaza Mayor arcade profiles are unavailable');
@@ -68,10 +72,19 @@ export async function buildPlazaInterior(T,loader,renderer){
       s.uniforms.videoWall={value:upper};
       s.uniforms.arcadePhoto={value:arches};
       s.fragmentShader='uniform sampler2D videoWall; uniform sampler2D arcadePhoto;\n'+s.fragmentShader.replace('#include <map_fragment>',`
-        vec3 base=texture2D(map,vec2(vMapUv.x,vMapUv.y/29.23)).rgb;
+        vec2 photoUv=vec2(vMapUv.x,vMapUv.y/29.23);
+        ${side==='north'?`float rel=vMapUv.x-225./1525.;
+        float local=(1.-smoothstep(.024,.065,abs(rel)))*(1.-smoothstep(7.,11.,vMapUv.y));
+        photoUv+=local*vec2(rel*.12,max(0.,vMapUv.y-4.95)*.12/29.23);`:''}
+        vec3 base=texture2D(map,photoUv).rgb;
         ${side==='north'?'if(vMapUv.x>=1./3. && vMapUv.x<=2./3.)base=texture2D(arcadePhoto,vec2(vMapUv.x*3.-1.,clamp(vMapUv.y/4.85,0.,1.))).rgb;':''}
-        vec3 filmed=texture2D(videoWall,vec2(vMapUv.x,clamp((vMapUv.y-4.8)/14.35,0.,1.))).rgb;
-        diffuseColor.rgb*=mix(base,filmed,smoothstep(4.65,4.95,vMapUv.y));`);
+        vec3 filmed=texture2D(videoWall,vec2(vMapUv.x,clamp((vMapUv.y-4.8)/14.35,0.,1.))).rgb
+          *vec3(${filmGain[side].map(v=>v.toFixed(4)).join(',')});
+        vec3 elevation=mix(base,filmed,smoothstep(4.65,4.95,vMapUv.y));
+        ${side==='north'?`// Keep the head and jambs of the Siete de Julio opening on one rectified photograph.
+        float wing=1.-smoothstep(.285,.333,vMapUv.x);
+        elevation=mix(elevation,base,wing);`:''}
+        diffuseColor.rgb*=elevation;`);
     };
     wall.add(new T.Mesh(geometry,[facing,jamb]));
     facing.customProgramCacheKey=()=>side;

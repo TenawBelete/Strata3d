@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:,"><title>Strata 8 — the real Earth</title>
+<link rel="icon" href="data:,"><title>Eutopia4D — the real Earth</title>
 <style>
   :root{--bg:#0b0d10;--panel:rgba(14,17,20,.82);--line:rgba(255,255,255,.13);--fg:#f0eee8;--dim:#a2a29a;--accent:#5dcaa5}
   *{box-sizing:border-box}
@@ -12,17 +12,53 @@
   canvas{position:absolute;inset:0;display:block}
   .glass{background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
     border:1px solid var(--line);border-radius:14px}
-  #top{position:absolute;left:14px;right:14px;top:14px;display:flex;gap:8px;flex-wrap:wrap;
-    align-items:center;padding:8px;z-index:5;max-width:760px}
-  #top input{flex:1;min-width:180px;background:rgba(0,0,0,.35);border:1px solid var(--line);
-    color:var(--fg);border-radius:9px;padding:9px 12px;font:inherit}
-  #top input:focus{outline:none;border-color:var(--accent)}
+  /* ---- top bar: brand · search · quick moves, then feature menus ---- */
+  #top{position:absolute;left:14px;top:14px;z-index:5;padding:8px;width:min(860px,calc(100% - 28px));display:flex;flex-direction:column;gap:6px}
+  #top .bar-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  #top .brand{display:flex;align-items:center;gap:7px;padding:0 6px 0 2px;color:var(--fg);text-decoration:none;font:600 15px/1 system-ui,-apple-system,sans-serif;letter-spacing:.01em;white-space:nowrap}
+  #top .brand svg{width:22px;height:22px;filter:drop-shadow(0 0 6px rgba(93,202,165,.45))}
+  #top .brand b{color:var(--accent);font-weight:700}
+  #top .search{flex:1;min-width:220px;display:flex;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;overflow:hidden;transition:border-color .15s}
+  #top .search:focus-within{border-color:var(--accent)}
+  #top .search input{flex:1;min-width:0;background:transparent;border:0;color:var(--fg);padding:9px 12px;font:inherit}
+  #top .search input:focus{outline:none}
+  #top .search button{border-radius:0;border:0;border-left:1px solid var(--line)}
+  #top .quick{display:flex;gap:6px}
+  #top .menus{gap:4px;border-top:1px solid var(--line);padding-top:6px}
+  #top .spacer{flex:1}
+  #snd{padding:6px 10px;background:transparent;border-color:transparent}
+  .menu{position:relative}
+  .menu-btn{display:flex;align-items:center;gap:6px;padding:6px 10px;font-size:13px;background:transparent;border-color:transparent;color:var(--dim);border-radius:8px}
+  .menu-btn:hover,.menu-btn[aria-expanded=true]{color:var(--fg);background:rgba(255,255,255,.07);border-color:transparent}
+  .menu-btn[aria-expanded=true]{box-shadow:inset 0 -2px 0 var(--accent)}
+  .mb-ico{font-size:12px;color:var(--accent);width:14px;text-align:center}
+  .caret{width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);opacity:.6;margin-left:2px;transition:transform .15s}
+  .menu-btn[aria-expanded=true] .caret{transform:translateY(1px) rotate(225deg)}
+  .menu-pop{position:absolute;left:0;top:calc(100% + 8px);min-width:270px;max-width:340px;padding:6px;display:flex;flex-direction:column;gap:2px;
+    opacity:0;transform:translateY(-4px) scale(.98);transform-origin:top left;pointer-events:none;transition:opacity .14s,transform .14s;box-shadow:0 18px 40px rgba(0,0,0,.45);z-index:20}
+  .menu.open .menu-pop{opacity:1;transform:none;pointer-events:auto}
+  .menu-pop .mi{display:grid;grid-template-columns:26px 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;text-align:left;width:100%;
+    padding:7px 10px 7px 8px;font-size:13.5px;font-weight:500;background:transparent;border:0;border-radius:8px;color:var(--fg);text-decoration:none;cursor:pointer;position:relative}
+  .menu-pop .mi::before{content:attr(data-icon);grid-row:1 / span 2;font-size:16px;text-align:center;filter:saturate(.85)}
+  .menu-pop .mi::after{content:attr(data-desc);grid-column:2;font-size:11.5px;font-weight:400;color:var(--dim);line-height:1.3}
+  .menu-pop .mi:hover,.menu-pop .mi:focus-visible{background:rgba(93,202,165,.13);outline:none}
+  .menu-pop .mi:hover::after{color:#cfe9df}
+  .menu-pop .mi:disabled{opacity:.45;cursor:default}
+  .menu-pop .mi[hidden],.menu-pop .mi.hide{display:none!important}
+  .menu-head{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:6px 10px 2px}
+  .menu-sep{height:1px;background:var(--line);margin:4px 6px}
+  .menu-list{display:flex;flex-direction:column;gap:2px}
+  .mi-empty{font-size:12px;color:var(--dim);padding:6px 10px}
+  .mi .badge{position:absolute;right:10px;top:9px;font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(93,202,165,.18);color:var(--accent)}
+  .menu-chips{display:flex;flex-wrap:wrap;gap:6px;padding:6px;max-width:330px}
+  .menu-chips button{font-size:12.5px;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.06)}
+  .menu-chips button:hover{background:rgba(93,202,165,.16)}
+  .menu-chips.hide{display:flex!important;opacity:.4;pointer-events:none}
+  @media (max-width:640px){ #top .brand span{display:none} #top .quick button{padding:9px 10px} .menu-pop{position:fixed;left:14px;right:14px;top:auto;max-width:none} }
   button{background:rgba(255,255,255,.08);border:1px solid var(--line);color:var(--fg);
     border-radius:9px;padding:9px 13px;font:inherit;cursor:pointer}
   button:hover{border-color:var(--accent)}
   button.go{background:var(--accent);color:#06251c;border-color:var(--accent);font-weight:600}
-  #places{display:flex;gap:6px;flex-wrap:wrap;width:100%}
-  #places button{font-size:12.5px;padding:6px 10px;border-radius:999px;background:var(--panel)}
   #dial{position:absolute;left:14px;bottom:64px;width:min(360px,calc(100% - 28px));padding:12px 14px;z-index:5}
   #dial label{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
   #dial b{color:var(--fg);font-weight:600}
@@ -71,31 +107,112 @@
   #tmcard button{position:absolute;right:8px;top:6px;padding:0 8px;font-size:20px;background:transparent;border:0;color:var(--dim)}
   body.tour #top,body.tour #status,body.tour #hint,body.tour #dial{opacity:0;pointer-events:none}
   #top,#status,#hint,#dial{transition:opacity .6s}
+  #cap-panel{position:absolute;left:14px;top:210px;width:min(380px,92vw);padding:12px;border-radius:12px;z-index:6;max-height:70vh;overflow:auto}
+  #cap-panel .cap-row{display:flex;gap:8px;align-items:center;margin:.35em 0;flex-wrap:wrap}
+  #cap-panel label{display:flex;gap:6px;align-items:center;flex:1;min-width:160px}
+  #cap-panel input[type=range]{flex:1;min-width:110px}
+  #cap-panel output{min-width:62px;text-align:right;color:var(--dim)}
+  #cap-panel input[list],#cap-panel input[name=source]{flex:1;min-width:120px;background:rgba(0,0,0,.35);border:1px solid var(--line);color:inherit;border-radius:8px;padding:4px 8px}
+  #cap-panel[hidden]{display:none!important}
+  #campus-controls{position:absolute;top:12px;right:12px;z-index:8;display:none}
+  body.campus-walk #campus-controls{display:block}
+  body.campus-walk:not(.campus-controls-open) #top,
+  body.campus-walk:not(.campus-controls-open) #dial,
+  body.campus-walk:not(.campus-controls-open) #cap-panel{display:none!important}
+  body.campus-walk #hint{bottom:32px;max-width:90vw;white-space:normal;text-align:center}
+  body.tour #cap-panel{opacity:0;pointer-events:none}
   body.tm #dial{bottom:196px} body.tm #status{bottom:204px} body.tm #hint{bottom:210px}
   @media (max-width:640px){ body.tm #dial{display:none} #dk-year{font-size:44px} .dk-hint{display:none} }
 </style>
 </head>
 <body>
 <div id="top" class="glass">
-  <input id="q" value="Plaza Mayor, Madrid" spellcheck="false">
-  <button id="go" class="go">Fly there</button>
-  <button id="walk" class="go" title="Drop down and fly low over the rooftops">Fly low</button>
-  <button id="run" class="go" title="Land and run on the ground at dusk">Run</button>
-  <a href="./panaderia.html?present=1&amp;mode=run">Photographic courtyard</a>
-  <a href="./capture.html">Explore captures</a>
-  <button id="plaza-run" class="go">Plaza Mayor Run</button>
-  <button id="mayor-run" class="go">Calle Mayor Run</button>
-  <button id="road-run" class="go">Ciudad Rodrigo Road Run</button>
-  <button id="entrance-run" class="go">Plaza Mayor Entrance Run</button>
-  <button id="survey" class="go hide" title="Walk the municipal laser scan of Plaza Mayor">Walk Plaza Mayor</button>
-  <button id="tm" class="go" title="Drag the year back: buildings built after it dissolve out of the real city">Time</button>
-  <button id="water" class="go" title="Rain that runs downhill over the real city (own file: strata8-water.js)">Water</button>
-  <button id="street" class="go" title="Real street-level photos (Mapillary, CC BY-SA) on the walls at eye level (own file: strata8-street.js)">Street</button>
-  <button id="life" class="go" title="Fill the streets with people, cars, dogs, pigeons and a flock of starlings">Life</button>
-  <button id="xrtab" class="go" title="Plaza Mayor as a model on your table: AR / VR on a Meta Quest or an Android phone, 3D view here (own page: strata8-xr.html)" onclick="location.href='strata8-xr.html'">Table</button>
-  <button id="snd" title="Sound on / off">🔊</button>
-  <button id="tok" title="Change the access token">Token</button>
-  <div id="places"></div>
+  <div class="bar-row">
+    <a class="brand" href="./index.html" title="Eutopia4D"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="bg-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fe0c4"/><stop offset="1" stop-color="#3a8fd6"/></linearGradient></defs><circle cx="12" cy="12" r="10" fill="url(#bg-g)"/><path d="M2.5 12h19M12 2.2c3 3 3 16.6 0 19.6M12 2.2c-3 3-3 16.6 0 19.6" fill="none" stroke="#06251c" stroke-opacity=".55" stroke-width="1.3"/></svg><span>Eutopia<b>4D</b></span></a>
+    <div class="search"><input id="q" value="Plaza Mayor, Madrid" spellcheck="false" aria-label="Search a place"><button id="go" class="go">Fly there</button></div>
+    <div class="quick">
+      <button id="walk" class="go" title="Drop down and fly low over the rooftops">Fly low</button>
+      <button id="run" class="go" title="Land and run on the ground at dusk">Run</button>
+    </div>
+  </div>
+  <nav class="bar-row menus" aria-label="Features">
+    <div class="menu" id="menu-places">
+      <button class="menu-btn" aria-haspopup="true" aria-expanded="false"><span class="mb-ico">◎</span>Places<span class="caret"></span></button>
+      <div class="menu-pop glass" role="menu" aria-label="Places">
+      <div id="places" class="menu-chips"></div>
+      </div>
+    </div>
+    <div class="menu" id="menu-runs">
+      <button class="menu-btn" aria-haspopup="true" aria-expanded="false"><span class="mb-ico">➜</span>Runs<span class="caret"></span></button>
+      <div class="menu-pop glass" role="menu" aria-label="Runs">
+      <button role="menuitem" data-icon="🏛" data-desc="Run the square at dusk" id="plaza-run" class="mi go">Plaza Mayor Run</button>
+      <button role="menuitem" data-icon="🛣" data-desc="Down Calle Mayor" id="mayor-run" class="mi go">Calle Mayor Run</button>
+      <button role="menuitem" data-icon="↗" data-desc="Ciudad Rodrigo to San Miguel" id="road-run" class="mi go">Ciudad Rodrigo Road Run</button>
+      <button role="menuitem" data-icon="🚪" data-desc="Through the arch into the square" id="entrance-run" class="mi go">Plaza Mayor Entrance Run</button>
+      <button role="menuitem" data-icon="📐" data-desc="Municipal laser scan" id="survey" class="mi go hide" title="Walk the municipal laser scan of Plaza Mayor">Walk Plaza Mayor</button>
+      </div>
+    </div>
+    <div class="menu" id="menu-layers">
+      <button class="menu-btn" aria-haspopup="true" aria-expanded="false"><span class="mb-ico">◐</span>Layers<span class="caret"></span></button>
+      <div class="menu-pop glass" role="menu" aria-label="Layers">
+      <button role="menuitem" data-icon="⏳" data-desc="Rewind the city by year" id="tm" class="mi go" title="Drag the year back: buildings built after it dissolve out of the real city">Time</button>
+      <button role="menuitem" data-icon="🌧" data-desc="Rain that runs downhill" id="water" class="mi go" title="Rain that runs downhill over the real city (own file: strata8-water.js)">Water</button>
+      <button role="menuitem" data-icon="📷" data-desc="Street photos on the walls" id="street" class="mi go" title="Real street-level photos (Mapillary, CC BY-SA) on the walls at eye level (own file: strata8-street.js)">Street</button>
+      <button role="menuitem" data-icon="🚶" data-desc="People, cars, birds" id="life" class="mi go" title="Fill the streets with people, cars, dogs, pigeons and a flock of starlings">Life</button>
+      <button role="menuitem" data-icon="🛤" data-desc="OpenStreetMap roads in 3D" id="ogwroads" class="mi go" title="Build OpenStreetMap streets as 3D road surfaces (carriageway, centre line, sidewalks, footways, bridges) on the real city around the camera: OpenGeoWorld's road builder. Click again to remove.">3D roads</button>
+      <button role="menuitem" data-icon="⛰" data-desc="Surface relief in sunlight" id="relief" class="mi go" title="Micro-surface relief in the near field: the ground and the walls answer the real sun instead of reading as flat baked photography. Stone paving, asphalt and planting are told apart from the photograph's own colour. The relief itself is generated, not measured. Click to compare.">Relief</button>
+      </div>
+    </div>
+    <div class="menu" id="menu-captures">
+      <button class="menu-btn" aria-haspopup="true" aria-expanded="false"><span class="mb-ico">✦</span>Captures<span class="caret"></span></button>
+      <div class="menu-pop glass" role="menu" aria-label="Captures">
+      <div class="menu-head">Your 3D captures</div>
+      <div id="gs-list" class="menu-list"><span class="mi-empty">loading…</span></div>
+      <div class="menu-sep"></div>
+      <button role="menuitem" data-icon="⤓" data-desc="Place a video reconstruction" id="capture-btn" class="mi go" title="Place a video reconstruction on the real Earth and walk into it">Capture</button>
+      <button role="menuitem" data-icon="◑" data-desc="Compare with the map" class="mi" id="capture-compare" hidden>Hide capture</button>
+      <a role="menuitem" data-icon="🗂" data-desc="Capture workstation" class="mi" href="./capture.html">Explore captures</a>
+      <a role="menuitem" data-icon="🥖" data-desc="The Panaderia courtyard, photographed" class="mi" href="./panaderia.html?present=1&amp;mode=run">Photographic courtyard</a>
+      </div>
+    </div>
+    <div class="menu" id="menu-more">
+      <button class="menu-btn" aria-haspopup="true" aria-expanded="false"><span class="mb-ico">⋯</span>More<span class="caret"></span></button>
+      <div class="menu-pop glass" role="menu" aria-label="More">
+      <button role="menuitem" data-icon="🌐" data-desc="OpenGeoWorld: avatar, drone, export" id="ogw" class="mi go" title="Open this spot in OpenGeoWorld (open data, walk as an avatar or fly a drone, GLB / GeoJSON / 3D Tiles export). Builds from OpenStreetMap, terrain and PNOA photos in your browser.">World</button>
+      <button role="menuitem" data-icon="🥽" data-desc="AR / VR on your table" id="xrtab" class="mi go" title="Plaza Mayor as a model on your table: AR / VR on a Meta Quest or an Android phone, 3D view here (own page: strata8-xr.html)" onclick="location.href='strata8-xr.html'">Table</button>
+      <button role="menuitem" data-icon="🔑" data-desc="Change the access token" class="mi" id="tok" title="Change the access token">Token</button>
+      <button role="menuitem" data-icon="🧍" data-desc="Your avatar, at your height · key P" id="me-btn" class="mi">See myself</button>
+      </div>
+    </div>
+    <span class="spacer"></span>
+    <button id="snd" title="Sound on / off">🔊</button>
+  </nav>
+</div>
+<div id="cap-panel" class="glass" hidden>
+  <div class="cap-row">
+    <label>Capture <input id="cap-name" list="cap-names" placeholder="take-…" spellcheck="false"></label>
+    <datalist id="cap-names"></datalist>
+    <button id="cap-place" class="go">Place on Earth</button>
+    <button id="cap-clear">Clear</button>
+  </div>
+  <label><input type="checkbox" id="cap-cut"> Hide map geometry within radius</label>
+  <div class="cap-row"><label>Radius <input id="cap-radius" type="range" min="10" max="250" step="5" value="60"></label><output id="cap-radius-v"></output></div>
+  <div class="cap-row"><label>Size across <input id="cap-size" type="range" min="10" max="400" step="2" value="120"></label><output id="cap-size-v"></output></div>
+  <div class="cap-row"><label>Heading <input id="cap-heading" type="range" min="0" max="359" step="1" value="0"></label><output id="cap-heading-v"></output></div>
+  <div class="cap-row"><label>Lift <input id="cap-lift" type="range" min="-40" max="40" step="0.5" value="0"></label><output id="cap-lift-v"></output></div>
+  <p id="cap-status" role="status">Choose a capture, press Place on Earth, then click the spot.</p>
+  <details id="cap-upload-box"><summary>Build from video</summary>
+    <p id="cap-upload-help">Serve this page with <code>python3 tools/capture/serve.py</code> to upload footage from here.</p>
+    <p><a download="eiffel-tower-capture.mp4" href="./data/building-samples/eiffel-tower.mp4">Download Eiffel Tower sample (21 s)</a> · <a href="https://commons.wikimedia.org/wiki/File:Eiffel_Tower_Drone_4k-Qx_c1X3zfEc-313-251.webm">the Dronalist, CC BY 3.0</a>. Trimmed, resized and muted.</p>
+    <p id="ie-download" hidden><a href="./data/building-samples/ie-tower-madrid-test.mp4" download="ie-tower-madrid-test.mp4">Download IE Tower test video</a> · <a href="https://caleido.es/">Caleido, Madrid</a></p>
+    <form id="cap-upload" hidden>
+      <p><label>Camera take <input type="file" name="video" required accept=".mov,.mp4,.m4v,.webm"></label></p>
+      <p><label>Footage credit <input name="source" maxlength="300" required placeholder="Creator, location and rights"></label></p>
+      <p><label>Reconstruction <select name="detail"><option value="medium">Medium detail</option><option value="preview">Fast preview</option></select></label>
+      <button class="go">Upload and reconstruct</button></p>
+    </form>
+    <p id="cap-job" role="status"></p>
+  </details>
 </div>
 <div id="status" class="glass">starting…</div>
 
@@ -118,6 +235,7 @@
   <div class="row"><input id="tokin" type="password" placeholder="paste your token here" autocomplete="off" spellcheck="false">
   <button id="toksave" class="go">Start</button></div>
 </div>
+<button id="campus-controls" class="glass" aria-controls="top" aria-expanded="false">Show controls</button>
 <div id="hint" class="glass hide">W A S D move · ← → turn · ↑ ↓ tilt · Q up · E down · Shift fast · Esc to rise out</div>
 <div id="deck" class="glass hide">
   <div class="dk-top">
@@ -149,9 +267,9 @@
 
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-  "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+  "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
   "3d-tiles-renderer": "https://esm.sh/3d-tiles-renderer@0.5.4?external=three",
   "3d-tiles-renderer/plugins": "https://esm.sh/3d-tiles-renderer@0.5.4/plugins?external=three"
 }}
@@ -249,15 +367,72 @@ $('mayor-run').addEventListener('click',async function(){
     route.attachCourtyard(plazaVisuals);
     enterWalk('run',route.courtyardStart);
     route.surface.visible=true;tiles.group.visible=false;
-    route.sample(route.start);
     const b=basis(route.courtyardStart),dir=route.exit.clone().sub(route.courtyardStart);
     walk.yaw=Math.atan2(dir.dot(b.E),dir.dot(b.N));walk.pitch=.02;
     $('mayor-run').blur();$('hint').textContent='Walk straight through the arch on Calle del Siete de Julio to reach Calle Mayor · WASD move · drag to look';say('Plaza Mayor → Calle del Siete de Julio → Calle Mayor');
   }catch(error){console.error(error);say('Calle Mayor could not load. Select Calle Mayor Run to retry.');}
 });
 
+const captureQuery = new URLSearchParams(location.search);
+async function openMappedCapture(layer){
+  const id=captureQuery.get('capture');
+  if(!id)return;
+  try {
+    const {readCapture,loadCapture,placeOnEarth}=await import('./capture-model.js?v=addons-1');
+    const capture=await readCapture(id);
+    if(!capture.info.registration)throw Error('Missing surveyed alignment');
+    const model=await loadCapture(capture,renderer);
+    if(tiles!==layer)return;
+    placeOnEarth(model,capture.info.registration,layer.group);
+    const button=document.getElementById('capture-compare');
+    button.hidden=false;
+    button.textContent='Hide capture';
+    button.onclick=()=>{
+      model.visible=!model.visible;
+      button.textContent=model.visible?'Hide capture':'Show capture';
+    };
+    const [lon,lat]=capture.info.registration.focus;
+    flyTo(lat,lon,45,55);
+    say('Mapped capture · '+capture.info.source);
+  } catch(error){ if(tiles===layer)say('Capture unavailable: '+error.message); }
+}
+
+if(captureQuery.get('survey')==='1'){
+  renderer.domElement.addEventListener('click',event=>{
+    if(!event.shiftKey || !tiles)return;
+    const rect=renderer.domElement.getBoundingClientRect(),picker=new THREE.Raycaster();
+    picker.setFromCamera(new THREE.Vector2(2*(event.clientX-rect.left)/rect.width-1,
+      1-2*(event.clientY-rect.top)/rect.height),camera);
+    const hit=picker.intersectObject(tiles.group,true)[0];
+    if(!hit){say('No map surface at this point.');return;}
+    const geo={};
+    WGS84_ELLIPSOID.getPositionToCartographic(tiles.group.worldToLocal(hit.point),geo);
+    say('Longitude, latitude, ellipsoid metres: '+[geo.lon*180/Math.PI,geo.lat*180/Math.PI,
+      geo.height].map(x=>x.toFixed(7)).join(', '));
+    surveyPicks.push([+(geo.lon*180/Math.PI).toFixed(8),+(geo.lat*180/Math.PI).toFixed(8),+geo.height.toFixed(2)]);
+    surveyShow();
+  });
+  /* pick list: Shift-click adds a point, Z removes the last one; kept in localStorage strata8.picks */
+  var surveyPicks=[]; try{ surveyPicks=JSON.parse(localStorage.getItem('strata8.picks')||'[]'); }catch(e){}
+  var surveyNames=['Footbridge, end nearest the IE Tower','Footbridge, far end (park side)','Big stone stairs, bottom step'];
+  var surveyBox=document.createElement('div');
+  surveyBox.style.cssText='position:fixed;right:12px;top:12px;z-index:50;background:#000c;color:#fff;font:14px system-ui;padding:10px 12px;border-radius:8px;max-width:340px;line-height:1.5';
+  document.body.appendChild(surveyBox);
+  function surveyShow(){
+    try{ localStorage.setItem('strata8.picks', JSON.stringify(surveyPicks)); }catch(e){}
+    var h='<b>Pick 3 points</b> (hold Shift and click on the map)<br>';
+    surveyNames.forEach(function(n,i){ h+=(surveyPicks[i]?'✅ ':'⬜ ')+(i+1)+'. '+n+'<br>'; });
+    h+=surveyPicks.length>=3?'<b>Done. Tell Claude.</b>':'Next: <b>'+surveyNames[Math.min(surveyPicks.length,2)]+'</b>';
+    h+='<br><small>Wrong click? Press Z to undo.</small>';
+    surveyBox.innerHTML=h;
+  }
+  addEventListener('keydown',function(e){ if((e.key==='z'||e.key==='Z')&&!e.metaKey&&!e.ctrlKey&&document.activeElement.tagName!=='INPUT'){ surveyPicks.pop(); surveyShow(); } });
+  surveyShow();
+}
 function startTiles(token){
   stopFullMayor();
+  resetCampusPaving();
+  resetRoadMask();
   tmReset();
   if (tiles){ scene.remove(tiles.group); tiles.dispose(); tiles = null; }
   if (controls){ controls.dispose(); controls = null; }
@@ -266,7 +441,7 @@ function startTiles(token){
   tiles.registerPlugin(new TileCompressionPlugin());
   tiles.registerPlugin(new UpdateOnChangePlugin());
   var draco = new DRACOLoader();
-  draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+  draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/libs/draco/gltf/');
   tiles.registerPlugin(new GLTFExtensionsPlugin({dracoLoader:draco}));
   tiles.errorTarget = 2;                 /* lower = sharper; costs more data */
   tiles.group.rotation.x = -Math.PI/2;
@@ -274,6 +449,7 @@ function startTiles(token){
   tiles.setResolutionFromRenderer(camera, renderer);
   tiles.setCamera(camera);
 
+  openMappedCapture(tiles);
   controls = new GlobeControls(scene, camera, renderer.domElement, null);
   controls.setEllipsoid(tiles.ellipsoid, tiles.group);
   controls.enableDamping = true;
@@ -287,12 +463,192 @@ function startTiles(token){
     else say('Some tiles failed to load (' + m.slice(0, 60) + ')');
   });
   tiles.addEventListener('load-tile-set', function(){ say('streaming the real Earth'); });
-  tiles.addEventListener('load-model', function(e){ say('real 3D · streaming'); tmOnModel(e); if (SKY.tinted && e && e.scene) skyTint(e.scene); });
+  tiles.addEventListener('load-model', function(e){ say('real 3D · streaming'); tmOnModel(e); if(ROAD.anchor && e?.scene)roadEach(e.scene,true); capturePlacer?.onTileModel(e && e.scene); if(campusPavement && e?.scene)maskCampusTiles(e.scene); if (SKY.tinted && e && e.scene) skyTint(e.scene); });
   tiles.addEventListener('tile-visibility-change', function(e){ if (e && e.visible && e.scene && (TM.on || TM.patched > 0)) tmEach(e.scene, TM.on); });
+}
+
+// A pedestrian segment north of IE Tower from OpenGeoWorld / OSM vector tiles.
+const campusApproach=[[40.47805968,-3.68901372],[40.47867991,-3.68883669]];
+let campusPavement=null;
+const campusMaskUniforms={
+  uCampusEnabled:{value:0},
+  uCampusView:{value:camera.matrixWorld},
+  uCampusOrigin:{value:new THREE.Vector3()},
+  uCampusSide:{value:new THREE.Vector3()},
+  uCampusAxis:{value:new THREE.Vector3()},
+  uCampusUp:{value:new THREE.Vector3()},
+  uCampusLength:{value:0},
+};
+const campusTileMaterials=new WeakSet();
+function maskCampusTiles(root){
+  root.traverse(mesh=>{
+    if(!mesh.isMesh || !mesh.material)return;
+    for(const material of [mesh.material].flat()){
+      if(campusTileMaterials.has(material))continue;
+      campusTileMaterials.add(material);
+      const previous=material.onBeforeCompile;
+      const cacheKey=material.customProgramCacheKey();
+      material.customProgramCacheKey=()=>cacheKey+'|campus-corridor';
+      material.onBeforeCompile=function(shader,renderer){
+        previous.call(this,shader,renderer);
+        Object.assign(shader.uniforms,campusMaskUniforms);
+        shader.vertexShader=shader.vertexShader
+          .replace('#include <common>','#include <common>\nuniform mat4 uCampusView; varying vec3 vCampusWorld;')
+          .replace('#include <project_vertex>','#include <project_vertex>\nvCampusWorld=(uCampusView*vec4(mvPosition.xyz,1.0)).xyz;');
+        shader.fragmentShader=shader.fragmentShader
+          .replace('#include <common>',`#include <common>
+            uniform float uCampusEnabled, uCampusLength;
+            uniform vec3 uCampusOrigin, uCampusSide, uCampusAxis, uCampusUp;
+            varying vec3 vCampusWorld;`)
+          .replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+            if(uCampusEnabled>0.5){
+              vec3 offset=vCampusWorld-uCampusOrigin;
+              float distanceAlong=dot(offset,uCampusAxis);
+              float height=dot(offset,uCampusUp);
+              if(distanceAlong>0.2 && distanceAlong<uCampusLength-0.2 &&
+                abs(dot(offset,uCampusSide))<3.4 && height>-10.0 && height<9.0) discard;
+            }`);
+      };
+      material.needsUpdate=true;
+    }
+  });
+}
+const campusControls=$('campus-controls');
+function showCampusControls(open){
+  document.body.classList.toggle('campus-controls-open',open);
+  campusControls.textContent=open?'Hide controls':'Show controls';
+  campusControls.setAttribute('aria-expanded',String(open));
+}
+campusControls.onclick=()=>showCampusControls(!document.body.classList.contains('campus-controls-open'));
+function resetCampusPaving(){
+  document.body.classList.remove('campus-walk');
+  showCampusControls(false);
+  campusMaskUniforms.uCampusEnabled.value=0;
+  if(!campusPavement)return;
+  scene.remove(campusPavement);
+  campusPavement.geometry.dispose();
+  campusPavement.material[0].map.dispose();
+  campusPavement.material.forEach(material=>material.dispose());
+  campusPavement=null;
+}
+function campusPaverTexture(){
+  const image=document.createElement('canvas');
+  image.width=image.height=256;
+  const ctx=image.getContext('2d');
+  let seed=54;
+  function random(){ seed=(Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296; }
+  ctx.fillStyle='#555554';
+  ctx.fillRect(0,0,256,256);
+  for(let row=0;row<8;row++){
+    for(let col=-1;col<4;col++){
+      const shade=144+Math.floor(random()*18);
+      ctx.fillStyle='rgb('+shade+','+(shade-2)+','+(shade-5)+')';
+      ctx.fillRect(col*64+(row%2)*32+1,row*32+1,62,30);
+    }
+  }
+  const grains=ctx.getImageData(0,0,256,256);
+  for(let i=0;i<grains.data.length;i+=4){
+    const noise=(random()-.5)*21;
+    grains.data[i]+=noise; grains.data[i+1]+=noise; grains.data[i+2]+=noise;
+  }
+  ctx.putImageData(grains,0,0);
+  const map=new THREE.CanvasTexture(image);
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.colorSpace=THREE.SRGBColorSpace;
+  map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  return map;
+}
+function earthPoint([lat,lon]){
+  const pt=new THREE.Vector3();
+  WGS84_ELLIPSOID.getCartographicToPosition(lat*Math.PI/180,lon*Math.PI/180,0,pt);
+  return pt.applyMatrix4(tiles.group.matrixWorld);
+}
+function buildCampusPaving(anchor){
+  const [a,b]=campusApproach.map(earthPoint);
+  const up=anchor.clone().normalize(), tangent=b.clone().sub(a).normalize();
+  const side=new THREE.Vector3().crossVectors(tangent,up).normalize();
+  const length=a.distanceTo(b), steps=Math.ceil(length/1.5);
+  const positions=[], uv=[], indices=[];
+  const origin=anchor.clone();
+  const surfaceRay=new THREE.Raycaster();
+  surfaceRay.firstHitOnly=true;
+  const radii=[];
+  for(let i=0;i<=steps;i++){
+    const center=a.clone().lerp(b,i/steps), radial=center.clone().normalize();
+    surfaceRay.set(center.clone().addScaledVector(radial,anchor.length()-center.length()+4),radial.negate());
+    surfaceRay.far=8;
+    const centerHit=surfaceRay.intersectObject(tiles.group,true)[0];
+    if(!centerHit){radii.push(null);continue;}
+    const centerRadius=centerHit.point.length();
+    let high=centerRadius;
+    for(const offset of [-1.65,1.65]){
+      surfaceRay.ray.origin.addScaledVector(side,offset);
+      const edge=surfaceRay.intersectObject(tiles.group,true)[0];
+      surfaceRay.ray.origin.addScaledVector(side,-offset);
+      if(edge)high=Math.max(high,Math.min(edge.point.length(),centerRadius+.45));
+    }
+    radii.push(high);
+  }
+  const startRow=Math.round(steps*.24);
+  if(radii[startRow]===null)return null;
+  // Keep the connected stretch around the spawn. A missing or abrupt sample
+  // can represent a drop to another level of this multilevel campus.
+  let first=startRow, last=startRow;
+  while(first>0 && radii[first-1]!==null && Math.abs(radii[first-1]-radii[first])<.8)first--;
+  while(last<steps && radii[last+1]!==null && Math.abs(radii[last+1]-radii[last])<.8)last++;
+  if(last-first<6)return null;
+  let landing, maskOrigin;
+  for(let i=first;i<=last;i++){
+    const center=a.clone().lerp(b,i/steps);
+    const floor=(radii[Math.max(first,i-1)]+2*radii[i]+radii[Math.min(last,i+1)])/4;
+    center.normalize().multiplyScalar(floor+.24);
+    if(i===startRow)landing=center.clone();
+    if(i===first)maskOrigin=center.clone();
+    for(const x of [-3.6,-1.8,1.8,3.6]){
+      positions.push(...center.clone().addScaledVector(side,x).sub(origin).toArray());
+      uv.push(x/2.4,i/steps*length/2.4);
+    }
+    if(i>first){
+      const row=(i-first)*4;
+      for(let col=0;col<3;col++){
+        const j=row+col;
+        indices.push(j-4,j,j-3,j-3,j,j+1);
+      }
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);
+  for(let i=0;i<last-first;i++){
+    geo.addGroup(i*18,6,1);
+    geo.addGroup(i*18+6,6,0);
+    geo.addGroup(i*18+12,6,1);
+  }
+  geo.computeVertexNormals();
+  resetCampusPaving();
+  const map=campusPaverTexture();
+  campusPavement=new THREE.Mesh(geo,[
+    new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}),
+    new THREE.MeshBasicMaterial({map,color:0x92918c,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}),
+  ]);
+  campusMaskUniforms.uCampusOrigin.value.copy(maskOrigin);
+  campusMaskUniforms.uCampusSide.value.copy(side);
+  campusMaskUniforms.uCampusAxis.value.copy(tangent);
+  campusMaskUniforms.uCampusUp.value.copy(up);
+  campusMaskUniforms.uCampusLength.value=(last-first)/steps*length;
+  campusMaskUniforms.uCampusEnabled.value=1;
+  maskCampusTiles(tiles.group);
+  campusPavement.position.copy(origin);
+  campusPavement.name='IE Tower mapped pavement';
+  scene.add(campusPavement);
+  campusPavement.updateMatrixWorld(true);
+  return landing;
 }
 
 /* a camera position above-and-south of a point, looking at it, with up = away from Earth */
 var FLY = null;
+let groundArrival=new URLSearchParams(location.search).get('onfoot')==='1';
 function flySettle(){
   if (!FLY) return;
   if (walk.on){ FLY = null; return; }
@@ -308,6 +664,38 @@ function flySettle(){
   var h = ray.intersectObject(tiles.group, true);
   if (!h.length) return;
   var gh = h[0].point.length() - FLY.P.length();
+  if(FLY.campus && FLY.first && now-FLY.first>2800){
+    const surface=buildCampusPaving(h[0].point);
+    if(!surface){
+      // Higher resolution tiles may still be streaming.
+      if(now-FLY.first<18000)return;
+      FLY=null;
+      say('IE Tower pavement unavailable. Reload to try again.');
+      return;
+    }
+    const axes=basis(surface);
+    const [south,north]=campusApproach.map(earthPoint);
+    const target=south.sub(north);
+    FLY=null;
+    enterWalk('run',surface);
+    walk.yaw=Math.atan2(target.dot(axes.E),target.dot(axes.N));
+    walk.pitch=-.10;
+    $('cap-panel').hidden=true;
+    document.body.classList.add('campus-walk');
+    $('hint').textContent='WASD walk · Shift sprint · drag to look';
+    say('IE Tower · campus walk');
+    return;
+  }
+  if(groundArrival && FLY.first && now-FLY.first>2500 && (!captureQuery.get('capture') || !document.getElementById('capture-compare').hidden)){
+    const aim=h[0].point.clone();
+    const street=findStreet(aim);
+    const local=basis(street), direction=aim.clone().sub(street);
+    groundArrival=false;FLY=null;
+    enterWalk('run',street);
+    if(direction.lengthSq()>4)walk.yaw=Math.atan2(direction.dot(local.E),direction.dot(local.N));
+    walk.pitch=-.1;
+    return;
+  }
   if (FLY.gh !== null && Math.abs(gh - FLY.gh) < 4){ if (now - FLY.first > 9000) FLY = null; return; }
   if (!FLY.first) FLY.first = now;
   FLY.gh = gh;
@@ -318,6 +706,7 @@ function flySettle(){
 }
 function flyTo(lat, lon, height, back, options = {}){
   stopFullMayor();
+  resetCampusPaving();
   if (!tiles) return;
   tiles.group.updateMatrixWorld(true);
   var la = THREE.MathUtils.degToRad(lat), lo = THREE.MathUtils.degToRad(lon);
@@ -329,7 +718,7 @@ function flyTo(lat, lon, height, back, options = {}){
   P.applyMatrix4(tiles.group.matrixWorld); C.applyMatrix4(tiles.group.matrixWorld);
   lastPlace = {P:P.clone(), lat:lat, lon:lon};
   syncButtons();
-  FLY = {la:la, lo:lo, south:south, height:height, P:P.clone(), t0:performance.now(), first:0, gh:null, cam:null, destination:options.destination};
+  FLY = {la:la, lo:lo, south:south, height:height, P:P.clone(), t0:performance.now(), first:0, gh:null, cam:null, destination:options.destination,campus:options.campus};
   if (LIFE.on || LIFE.loading) destroyLife();
   camera.position.copy(C);
   camera.up.copy(P).normalize();
@@ -399,9 +788,11 @@ var ray = new THREE.Raycaster(); ray.firstHitOnly = true;
 /* hits on the real mesh, minus the parts of buildings that do not exist in the Time Machine year */
 function hitTiles(){
   var on = typeof TM !== 'undefined' && TM.on && TM.year < 2025.5;
-  ray.firstHitOnly = !on;
+  var hf = window.__hitFilter;   /* set by captures/geosplat.js: ignore Google mesh that a capture replaced */
+  ray.firstHitOnly = !on && !hf;
   var h = ray.intersectObject(tiles.group, true);
   ray.firstHitOnly = true;
+  if (hf) h = h.filter(function(x){ return hf(x.point); });
   return on ? h.filter(function(x){ return !tmGoneAt(x.point); }) : h;
 }
 function basis(pos){
@@ -425,6 +816,7 @@ function syncButtons(){
 }
 function setMode(m){
   walk.mode = m; walk.hT = (m === 'run') ? 1.75 : Math.max(walk.hT, 70);
+  if(m!=='run')resetCampusPaving();
   if (m === 'run'){ walk.pitch = Math.max(walk.pitch, -0.12); }
   else walk.pitch = Math.min(walk.pitch, -0.2);
   syncButtons();
@@ -488,6 +880,7 @@ function enterWalk(mode, landing){
 }
 function exitWalk(){
   stopFullMayor();
+  resetCampusPaving();
   if (!walk.on) return;
   var b = basis(camera.position), F = heading(b), ground = camera.position.clone();
   camera.position.copy(ground).addScaledVector(b.U, 240).addScaledVector(F, -220);
@@ -506,7 +899,7 @@ function walkFrame(dt){
   var F = heading(b), R = new THREE.Vector3().crossVectors(F, b.U);
   var want = new THREE.Vector3();
   if (k.w) want.add(F); if (k.s) want.sub(F); if (k.d) want.add(R); if (k.a) want.sub(R);
-  var spd = run ? (k.shift ? 12 : 5.5) : Math.max(8, walk.h*0.8)*(k.shift ? 3 : 1);
+  var spd = run ? (campusPavement ? (k.shift ? 5.5 : 2.1) : (k.shift ? 12 : 5.5)) : Math.max(8, walk.h*0.8)*(k.shift ? 3 : 1);
   if (want.lengthSq() > 0) want.normalize().multiplyScalar(spd);
   if (!run){
     var vr = Math.max(8, walk.hT*0.8)*dt;
@@ -529,12 +922,13 @@ function walkFrame(dt){
       walk.grT=entranceBaseRadius+entranceFloorOffset; walk.clear=1;
     } else if (close){
       ray.set(pos.clone().addScaledVector(b.U, 3), b.U.clone().negate()); ray.far = 3 + walk.h + 16;
-      var g = hitTiles();
+      const paved = campusPavement && ray.intersectObject(campusPavement)[0];
+      var g = paved ? [paved] : hitTiles();
       if (g.length) walk.grT = g[0].point.length();
       else { var tg = tmGroundWorld(pos); if (tg) walk.grT = tg.length(); }
       ray.set(pos.clone().addScaledVector(b.U, -0.5), look); ray.far = ahead + 0.8;
       var wl = hitTiles();
-      walk.clear = wl.length ? Math.max(0, Math.min(1, (wl[0].distance - 0.9)/Math.max(0.5, ahead - 0.9))) : 1;
+      walk.clear = paved ? 1 : wl.length ? Math.max(0, Math.min(1, (wl[0].distance - 0.9)/Math.max(0.5, ahead - 0.9))) : 1;
     } else {
       var best = -1, probes = [pos.clone(), pos.clone().addScaledVector(look, ahead*0.5), pos.clone().addScaledVector(look, ahead)];
       for (var q = 0; q < probes.length; q++){
@@ -638,6 +1032,12 @@ $('run').addEventListener('click', function(){
 $('plaza-run').addEventListener('click',startPlazaRun);
 $('road-run').addEventListener('click',startPlazaRun);
 $('entrance-run').addEventListener('click',startPlazaRun);
+let capturePlacer;
+import('./capture-place.js').then(({createCapturePlacer})=>{
+  capturePlacer=createCapturePlacer({camera,renderer,getTiles:()=>tiles,say});
+}).catch(error=>{
+  $('capture-btn').onclick=()=>say('Capture panel unavailable. '+error.message);
+});
 function startPlazaRun(event){
   stopFullMayor();
   roadRequested=event.currentTarget.id==='road-run';
@@ -704,8 +1104,45 @@ $('snd').addEventListener('click', function(){
 });
 
 /* ---------------------------------------------------------------- sound
-   Wind, rain and footsteps are made from noise, so there is nothing to download. */
-var AU = {ctx:null, master:null, buf:null, rain:null, wind:null, muted:false};
+   A quiet original instrumental plays under the weather and footsteps. */
+var AU = {ctx:null, master:null, buf:null, rain:null, music:null, nextBar:0, bar:0, muted:false};
+const MUSIC_BEAT = 60/64;
+const MUSIC_CHORDS = [
+  [45, 52, 60, 64, 71], // A minor add9
+  [41, 48, 57, 60, 64], // F major 7
+  [48, 55, 59, 64, 67], // C major 7
+  [43, 50, 57, 62, 67], // G sus2
+  [45, 52, 60, 64, 69],
+  [41, 48, 57, 64, 69],
+  [50, 57, 60, 64, 65], // D minor 9
+  [43, 50, 59, 62, 69],
+];
+function musicNote(note, time, duration, volume, attack, wave){
+  const ctx=AU.ctx, tone=ctx.createOscillator(), envelope=ctx.createGain();
+  tone.type=wave;
+  tone.frequency.value=440*Math.pow(2,(note-69)/12);
+  envelope.gain.setValueAtTime(0.0001,time);
+  envelope.gain.exponentialRampToValueAtTime(volume,time+attack);
+  envelope.gain.exponentialRampToValueAtTime(0.0001,time+duration);
+  tone.connect(envelope);
+  envelope.connect(AU.music);
+  tone.start(time);
+  tone.stop(time+duration);
+}
+function musicFrame(){
+  const ctx=AU.ctx;
+  if (!AU.music || ctx.state!=='running')return;
+  const now=ctx.currentTime;
+  if (AU.nextBar<now)AU.nextBar=now+.08;
+  if (AU.nextBar>now+.2)return;
+  const chord=MUSIC_CHORDS[AU.bar], start=AU.nextBar;
+  musicNote(chord[0],start,4.5,.125,.6,'sine');
+  for(const note of chord.slice(1,4))musicNote(note,start,4.8,.038,.8,'sine');
+  musicNote(chord[3],start+MUSIC_BEAT,2.1,.075,.045,'triangle');
+  musicNote(chord[4],start+2.5*MUSIC_BEAT,2.4,.055,.045,'sine');
+  AU.nextBar+=4*MUSIC_BEAT;
+  AU.bar=(AU.bar+1)%MUSIC_CHORDS.length;
+}
 function audioInit(){
   try{
     if (AU.ctx){ if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
@@ -720,9 +1157,14 @@ function audioInit(){
       var g = C.createGain(); g.gain.value = 0;
       src.connect(fl); fl.connect(g); g.connect(AU.master); src.start(); return g;
     };
-    AU.rain = layer('highpass', 1800); AU.wind = layer('lowpass', 380, 0.5);
+    AU.rain = layer('highpass', 1800);
+    AU.music = C.createGain();
+    AU.music.gain.value = .23;
+    AU.music.connect(AU.master);
+    AU.nextBar = C.currentTime + .08;
   }catch(e){}
 }
+document.addEventListener('click',audioInit,{once:true});
 function footstep(spd){
   if (!AU.ctx || AU.muted) return;
   var C = AU.ctx, s = C.createBufferSource(); s.buffer = AU.buf;
@@ -733,11 +1175,10 @@ function footstep(spd){
   s.connect(fl); fl.connect(g); g.connect(AU.master); s.start(t, Math.random()*1.5, 0.16);
 }
 function audioFrame(dt){
-  if (!AU.ctx) return;
-  var k = Math.min(1, dt*2);
-  AU.rain.gain.value += (rainK*0.28 - AU.rain.gain.value)*k;
-  var wt = walk.on ? 0.05 + walk.vel.length()*0.004 + (walk.mode === 'fly' ? 0.04 : 0) : 0.012;
-  AU.wind.gain.value += (wt - AU.wind.gain.value)*k;
+  if (!AU.rain) return;
+  const k = Math.min(1, dt*2);
+  AU.rain.gain.value += (rainK*.14 - AU.rain.gain.value)*k;
+  musicFrame();
 }
 
 /* --------------------------------------------- dusk, sky, fog, fireflies */
@@ -790,7 +1231,7 @@ var LIGHTS = (function(){
 })();
 
 function lookFrame(dt){
-  var tgt = (walk.on && walk.mode === 'run') ? 1 : 0;
+  var tgt = (walk.on && walk.mode === 'run' && !window.__captureDaylight) ? 1 : 0;   /* inside a 3D capture: its own daylight colours */
   walk.fx += (tgt - walk.fx)*Math.min(1, dt*1.6);
   var fx = walk.fx;
   var skyK = rainK;
@@ -833,7 +1274,9 @@ renderer.domElement.addEventListener('pointermove', function(e){
 });
 
 /* ------------------------------------------------------------ search & UI */
+const ieTower=['IE Tower, Madrid',40.477798,-3.689158,390];
 var PLACES = [
+  ieTower,
   ['Plaza Mayor, Madrid', 40.4155, -3.7074, 330],
   ['Sagrada Família', 41.4036, 2.1744, 420],
   ['Manhattan', 40.7580, -73.9855, 700],
@@ -864,6 +1307,21 @@ function search(){
 $('go').addEventListener('click', search);
 $('q').addEventListener('keydown', function(e){ if (e.key === 'Enter') search(); });
 
+function initialFlight(){
+  if(captureQuery.get('survey')==='1'&&captureQuery.get('at')==='caleido-bridge'){
+    $('q').value='Caleido footbridge';
+    flyTo(40.477969,-3.689656,90,80);
+  }else if(captureQuery.get('place')==='ie-tower'){
+    $('q').value=ieTower[0];
+    if(captureQuery.get('walk')==='campus'){
+      const [start,end]=campusApproach;
+      flyTo(start[0]+.24*(end[0]-start[0]),start[1]+.24*(end[1]-start[1]),45,28,{campus:true,destination:'IE Tower campus'});
+    }else flyTo(ieTower[1],ieTower[2],ieTower[3],ieTower[3]*.9);
+  }else if(captureQuery.get('place')==='eiffel'){
+    $('q').value='Eiffel Tower';
+    flyTo(48.8584,2.2945,500,450);
+  }else flyTo(40.4155,-3.7074,330,300);
+}
 function showSetup(on){ $('setup').classList.toggle('hide', !on); }
 function getToken(){ try{ return localStorage.getItem('strata8.ion') || ''; }catch(e){ return ''; } }
 function setToken(t){ try{ localStorage.setItem('strata8.ion', t); }catch(e){} }
@@ -871,7 +1329,7 @@ $('tok').addEventListener('click', function(){ showSetup(true); });
 $('toksave').addEventListener('click', function(){
   var t = $('tokin').value.trim(); if (!t) return;
   setToken(t); $('tokin').value = ''; showSetup(false);
-  startTiles(t); flyTo(40.4155, -3.7074, 330, 300); say('connecting…');
+  startTiles(t); initialFlight(); say('connecting…');
 });
 
 addEventListener('resize', function(){
@@ -1014,7 +1472,7 @@ function prepModel(g, len, mode){
 function loadModels(){
   if (MODELS.promise) return MODELS.promise;
   var loader = new GLTFLoader(), dr = new DRACOLoader();
-  dr.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/'); loader.setDRACOLoader(dr);
+  dr.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/libs/draco/gltf/'); loader.setDRACOLoader(dr);
   try { var pm = new THREE.PMREMGenerator(renderer); MODELS.env = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); } catch(e){ MODELS.env = null; }
   var KH = 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/main/2.0/';
   function ld(u){ return new Promise(function(res){ loader.load(u, res, undefined, function(){ res(null); }); }); }
@@ -2247,6 +2705,225 @@ function tmTourFrame(){
   if (p >= 1){ if (!T.hold) T.hold = performance.now(); if (performance.now() - T.hold > 4500) tmTourStop(); }
 }
 
+/* ---- Contrast roads: car roads dark, zebra crossings bright white, on the real 3D city, from OpenStreetMap.
+   Roads (OSM highway ways with a width per road type) and pedestrian crossings (footway=crossing ways and highway=crossing nodes)
+   are drawn into a 1.2 km mask around you; the tile shader darkens grey, up-facing ground inside the road mask and paints the
+   zebra stripes. Trees, roofs and coloured surfaces are left alone. Fetched when you fly low or run, at most 15 times a visit. */
+var ROAD_BLANK = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); ROAD_BLANK.needsUpdate = true;
+/* Relief: the near field gets a micro-surface so the ground and the walls answer the real sun, instead of reading as
+   flat baked photography. Procedural, so it is invented detail: ?relief=0 or the Relief button turns it off. */
+var REL = {on:new URLSearchParams(location.search).get('relief') !== '0', sun:null, t:0};
+var ROAD = {on:new URLSearchParams(location.search).get('roads') !== '0', anchor:null, frame:null, n:0, max:15, busy:false, since:0, H:600,
+  M:new THREE.Matrix4(), Minv:new THREE.Matrix4(),
+  U:{uRoadOn:{value:0}, uMaskOn:{value:0}, uRoadView:{value:new THREE.Matrix4()}, tRoad:{value:ROAD_BLANK}, uRoadHalf:{value:600},
+     uRelAmt:{value:1}, uRelSunK:{value:0}, uRelWet:{value:0}, uRelSun:{value:new THREE.Vector3(0, 1, 0)}, uRelCam:{value:new THREE.Vector3()}}};
+function resetRoadMask(){
+  ROAD.anchor = null;
+  ROAD.frame = null;
+  ROAD.since = 0;
+  ROAD.U.uRoadOn.value = 0;
+  ROAD.U.uMaskOn.value = 0;
+  if (ROAD.U.tRoad.value && ROAD.U.tRoad.value !== ROAD_BLANK) ROAD.U.tRoad.value.dispose();
+  ROAD.U.tRoad.value = ROAD_BLANK;
+}
+var ROAD_W = {motorway:16, trunk:14, primary:12, secondary:10, tertiary:8, unclassified:6, residential:6, living_street:5, service:4,
+  motorway_link:7, trunk_link:7, primary_link:7, secondary_link:6, tertiary_link:6};
+function roadPatchMat(m){
+  if (!m || m.userData.roadP || !(m.isMeshBasicMaterial || m.isMeshStandardMaterial)) return;
+  m.userData.roadP = 1; var prev = m.onBeforeCompile;
+  m.onBeforeCompile = function(sh, rd){
+    if (prev) prev.call(this, sh, rd);
+    sh.uniforms.uRoadOn = ROAD.U.uRoadOn; sh.uniforms.uRoadView = ROAD.U.uRoadView; sh.uniforms.tRoad = ROAD.U.tRoad; sh.uniforms.uRoadHalf = ROAD.U.uRoadHalf;
+    sh.uniforms.uMaskOn = ROAD.U.uMaskOn; sh.uniforms.uRelAmt = ROAD.U.uRelAmt; sh.uniforms.uRelSunK = ROAD.U.uRelSunK;
+    sh.uniforms.uRelWet = ROAD.U.uRelWet; sh.uniforms.uRelSun = ROAD.U.uRelSun; sh.uniforms.uRelCam = ROAD.U.uRelCam;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n#ifdef ROAD_ON\nuniform mat4 uRoadView; varying vec3 vRoadP;\n#endif')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef ROAD_ON\nvRoadP = (uRoadView*vec4(mvPosition.xyz, 1.0)).xyz;\n#endif');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n#ifdef ROAD_ON\n' +
+      'uniform float uRoadOn; uniform float uMaskOn; uniform float uRoadHalf; uniform sampler2D tRoad; varying vec3 vRoadP;\n' +
+      'uniform float uRelAmt; uniform float uRelSunK; uniform float uRelWet; uniform vec3 uRelSun; uniform vec3 uRelCam;\n' +
+      'float rlh(vec2 p){ p = fract(p*vec2(127.1, 311.7)); p += dot(p, p + 34.56); return fract(p.x*p.y); }\n' +
+      'float rln(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f);\n' +
+      '  return mix(mix(rlh(i), rlh(i + vec2(1.0, 0.0)), f.x), mix(rlh(i + vec2(0.0, 1.0)), rlh(i + vec2(1.0, 1.0)), f.x), f.y); }\n' +
+      /* the micro-surface, in metres: 3 = render on a wall, 2 = stone paving, 1 = asphalt, 0 = soil and planting.
+         fade drops the finest octaves with distance so nothing shimmers. */
+      'float rlH(vec2 p, float kind, vec2 fade, float st){\n' +
+      '  if (kind > 2.5) return rln(p*6.0)*0.62 + rln(p*19.0)*0.38*fade.x + 0.10*sin(p.y*7.3);\n' +
+      '  if (kind > 1.5){\n' +
+      '    vec2 g = p/0.60; g.x += 0.5*floor(g.y);\n' +
+      '    vec2 c = floor(g), f = abs(fract(g) - 0.5);\n' +
+      '    float joint = smoothstep(0.455, 0.499, max(f.x, f.y))*fade.x;\n' +
+      '    float slab = 0.62 + 0.17*rlh(c)*fade.x + 0.16*rln(p*30.0)*fade.x - joint*0.30;\n' +
+      '    float soil = rln(p*8.0)*0.55 + rln(p*26.0)*0.45*fade.x;\n' +
+      '    return mix(soil, slab, st); }\n' +
+      '  return rln(p*11.0)*0.56 + rln(p*34.0)*0.30*fade.x + rln(p*88.0)*0.14*fade.y;\n' +
+      '}\n#endif')
+      .replace('#include <opaque_fragment>', '#ifdef ROAD_ON\nif (uRoadOn > 0.5){\n' +
+        '  vec2 ruv = vec2(vRoadP.x + uRoadHalf, vRoadP.z + uRoadHalf)/(2.0*uRoadHalf);\n' +
+        '  vec3 rn = cross(dFdx(vRoadP), dFdy(vRoadP)); float rup = abs(rn.y)/max(length(rn), 1e-6);\n' +
+        '  if (uMaskOn > 0.5 && ruv.x > 0.0 && ruv.y > 0.0 && ruv.x < 1.0 && ruv.y < 1.0 && rup > 0.85){\n' +
+        '    vec4 rm = texture2D(tRoad, ruv); float rl = dot(outgoingLight, vec3(0.299, 0.587, 0.114));\n' +
+        '    float rs = (max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)) - min(outgoingLight.r, min(outgoingLight.g, outgoingLight.b)))/max(rl, 0.02);\n' +
+        '    float grey = 1.0 - smoothstep(0.16, 0.32, rs);\n' +
+        '    float paint = smoothstep(0.33, 0.66, rl);\n' +
+        '    vec3 asphalt = vec3(rl)*vec3(0.104, 0.112, 0.122);\n' +
+        '    outgoingLight = mix(outgoingLight, asphalt, rm.r*grey*(0.98-0.74*paint));\n' +
+        '    float ang = rm.b*3.14159265; vec2 cu = vec2(cos(ang), sin(ang));\n' +
+        '    float st = smoothstep(0.42, 0.47, abs(fract(dot(vRoadP.xz, cu)) - 0.5));\n' +
+        '    outgoingLight = mix(outgoingLight, vec3(clamp(rl*2.9 + 0.08, 0.0, 0.96)), rm.g*st);\n' +
+        '  }\n' +
+        /* the near field: a micro-surface that answers the real sun, a stone/asphalt/planting split taken from the
+           photograph's own colour, valley shading that survives overcast, wet sheen, and the kerb's contact shadow */
+        '  float rd = length(uRelCam - vRoadP);\n' +
+        '  float rw = uRelAmt*(1.0 - smoothstep(7.0, 80.0, rd));\n' +
+        '  if (rw > 0.003){\n' +
+        '    vec3 toC = (uRelCam - vRoadP)/max(rd, 1e-6);\n' +
+        '    vec3 gn = rn/max(length(rn), 1e-6); if (dot(gn, toC) < 0.0) gn = -gn;\n' +
+        '    float stone = 1.0 - smoothstep(0.015, 0.10, outgoingLight.g - max(outgoingLight.r, outgoingLight.b));\n' +
+        '    float onRd = 0.0;\n' +
+        '    if (uMaskOn > 0.5 && ruv.x > 0.0 && ruv.y > 0.0 && ruv.x < 1.0 && ruv.y < 1.0) onRd = texture2D(tRoad, ruv).r;\n' +
+        '    float ground = smoothstep(0.55, 0.80, rup);\n' +
+        '    float kind = ground > 0.5 ? (onRd > 0.45 ? 1.0 : 2.0) : 3.0;\n' +
+        '    vec2 fade = vec2(1.0 - smoothstep(9.0, 34.0, rd), 1.0 - smoothstep(3.5, 12.0, rd));\n' +
+        '    vec3 Tv, Bv; vec2 p2;\n' +
+        '    if (ground > 0.5){ Tv = vec3(1.0, 0.0, 0.0); Bv = vec3(0.0, 0.0, 1.0); p2 = vRoadP.xz; }\n' +
+        '    else { Tv = normalize(cross(vec3(0.0, 1.0, 0.0), gn)); Bv = normalize(cross(gn, Tv)); p2 = vec2(dot(vRoadP, Tv), dot(vRoadP, Bv)); }\n' +
+        '    float e = 0.013, h0 = rlH(p2, kind, fade, stone);\n' +
+        '    float bump = kind > 2.5 ? 0.70 : (kind > 1.5 ? 1.00 : 0.70);\n' +
+        '    vec2 gr = vec2(rlH(p2 + vec2(e, 0.0), kind, fade, stone) - h0, rlH(p2 + vec2(0.0, e), kind, fade, stone) - h0)/e*bump*0.02;\n' +
+        '    vec3 mn = normalize(gn - Tv*gr.x - Bv*gr.y);\n' +
+        '    float rel = (max(dot(mn, uRelSun), 0.0) - max(dot(gn, uRelSun), 0.0))*uRelSunK;\n' +
+        '    float mid = (kind > 1.5 && kind < 2.5) ? mix(0.50, 0.78, stone) : 0.50;\n' +
+        '    outgoingLight *= clamp(1.0 + (rel*1.1 + (h0 - mid)*0.26)*rw, 0.62, 1.45);\n' +
+        '    if (uRelWet > 0.01 && ground > 0.5){\n' +
+        '      float sp = pow(max(dot(mix(gn, mn, 0.35), normalize(uRelSun + toC)), 0.0), 20.0);\n' +
+        '      outgoingLight *= 1.0 - 0.16*uRelWet*rw;\n' +
+        '      outgoingLight += vec3(0.80, 0.84, 0.92)*sp*uRelWet*uRelSunK*rw*0.22;\n' +
+        '    }\n' +
+        '    if (uMaskOn > 0.5 && ground > 0.5 && ruv.x > 0.01 && ruv.y > 0.01 && ruv.x < 0.99 && ruv.y < 0.99){\n' +
+        '      float st2 = 1.15/(2.0*uRoadHalf);\n' +
+        '      float m4 = texture2D(tRoad, ruv + vec2(st2, 0.0)).r + texture2D(tRoad, ruv - vec2(st2, 0.0)).r\n' +
+        '               + texture2D(tRoad, ruv + vec2(0.0, st2)).r + texture2D(tRoad, ruv - vec2(0.0, st2)).r;\n' +
+        '      outgoingLight *= 1.0 - 0.085*abs(4.0*onRd - m4)*rw;\n' +
+        '    }\n' +
+        '  }\n}\n#endif\n#include <opaque_fragment>');
+  };
+}
+function roadSetMat(m, on){
+  if (!m) return; roadPatchMat(m); if (!m.userData.roadP) return;
+  var has = !!(m.defines && m.defines.ROAD_ON); if (on === has) return;
+  m.defines = m.defines || {}; if (on) m.defines.ROAD_ON = ''; else delete m.defines.ROAD_ON; m.needsUpdate = true;
+}
+function roadEach(root, on){ root.traverse(function(o){ if (o.isMesh && o.material){ (Array.isArray(o.material) ? o.material : [o.material]).forEach(function(m){ roadSetMat(m, on); }); } }); }
+function roadFetch(lat, lon){
+  var qlat = Math.round(lat/0.004)*0.004, qlon = Math.round(lon/0.004)*0.004, key = 'strata8.road-mask.v2.' + qlat.toFixed(3) + ',' + qlon.toFixed(3);
+  try { var c = localStorage.getItem(key); if (c) return Promise.resolve({lat:qlat, lon:qlon, els:JSON.parse(c)}); } catch(e){}
+  var a = '(around:900,' + qlat + ',' + qlon + ')', hw = '["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"]';
+  var q = '[out:json][timeout:25];(way' + a + hw + ';way' + a + '["footway"="crossing"];node' + a + '["highway"="crossing"];);out geom tags;';
+  var ctl = [];
+  function via(ep){ var cc = new AbortController(); ctl.push(cc); var to = setTimeout(function(){ cc.abort(); }, 25000);
+    return fetch(ep, {method:'POST', body:'data=' + encodeURIComponent(q), signal:cc.signal}).then(function(r){ clearTimeout(to); if (!r.ok) throw new Error('overpass ' + r.status); return r.json(); }); }
+  /* Overpass race, after OpenGeoWorld (MIT, Urban Geo Analytics): five public servers, a new one every 1.2 s while nobody has
+     answered; the first good answer wins and the others are cancelled. */
+  var EPS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter',
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://lz4.overpass-api.de/api/interpreter'];
+  return new Promise(function(res, rej){ var left = EPS.length, last, won = false, timers = [];
+    EPS.forEach(function(ep, i){ timers.push(setTimeout(function(){ if (won) { if (--left === 0 && !won) rej(last); return; }
+      via(ep).then(function(v){ if (won) return; won = true; timers.forEach(clearTimeout); ctl.forEach(function(x){ try { x.abort(); } catch(e){} }); res(v); },
+        function(e){ last = e; if (--left === 0 && !won) rej(last); }); }, i*1200)); }); })
+  .then(function(v){
+    var els = (v.elements || []).map(function(e){ return e.type === 'node' ? {t:'n', id:e.id, la:e.lat, lo:e.lon, c:(e.tags || {}).crossing || ''} :
+      {t:'w', id:e.id, h:(e.tags || {}).highway || '', f:(e.tags || {}).footway || '', c:(e.tags || {}).crossing || '', l:+((e.tags || {}).lanes || 0), tu:(e.tags || {}).tunnel || '', sf:(e.tags || {}).surface || '', nd:e.nodes || [], g:(e.geometry || []).map(function(p){ return [p.lat, p.lon]; })}; });
+    try { localStorage.setItem(key, JSON.stringify(els)); } catch(e){}
+    return {lat:qlat, lon:qlon, els:els};
+  });
+}
+function roadBuild(R){
+  var S = 2048, H = ROAD.H, lat0 = R.lat, lon0 = R.lon, kx = 111320*Math.cos(lat0*D2R), ky = 111035;
+  function px(la, lo){ return [((lo - lon0)*kx + H)/(2*H)*S, (H - (la - lat0)*ky)/(2*H)*S]; }
+  var mpp = 2*H/S, cv = document.createElement('canvas'); cv.width = cv.height = S; var x = cv.getContext('2d');
+  x.fillStyle = '#000'; x.fillRect(0, 0, S, S); x.lineCap = 'round'; x.lineJoin = 'round';
+  var nodeDir = {};
+  R.els.forEach(function(e){
+    if (e.t !== 'w' || !ROAD_W[e.h] || (e.tu && e.tu !== 'no') || e.g.length < 2 || (e.sf && !/^(asphalt|paved)$/.test(e.sf))) return;
+    x.strokeStyle = 'rgb(255,0,0)'; x.lineWidth = Math.max(3, e.l ? e.l*3.2 : ROAD_W[e.h])/mpp;
+    x.beginPath(); e.g.forEach(function(p, i){ var q = px(p[0], p[1]); if (i) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); }); x.stroke();
+    for (var i = 0; i < e.nd.length; i++){ var a = e.g[Math.max(0, i - 1)], b = e.g[Math.min(e.g.length - 1, i + 1)]; if (a && b) nodeDir[e.nd[i]] = {d:[(b[1] - a[1])*kx, -(b[0] - a[0])*ky], w:Math.max(3, e.l ? e.l*3.2 : ROAD_W[e.h])}; }
+  });
+  /* crossings: green = zebra area, blue = direction across the road (0..pi), stripes drawn by the shader every 1 m */
+  x.globalCompositeOperation = 'lighter';
+  function zebra(cx, cy, ux, uy, len, band){
+    var ang = Math.atan2(uy, ux); if (ang < 0) ang += Math.PI; if (ang >= Math.PI) ang -= Math.PI;
+    x.save(); x.translate(cx, cy); x.rotate(Math.atan2(uy, ux)); x.fillStyle = 'rgb(0,255,' + Math.round(ang/Math.PI*255) + ')';
+    x.fillRect(-len/2/mpp, -band/2/mpp, len/mpp, band/mpp); x.restore();
+  }
+  var done = {};
+  R.els.forEach(function(e){
+    if (e.t !== 'w' || e.f !== 'crossing' || e.c === 'unmarked' || e.c === 'no' || e.g.length < 2) return;
+    for (var i = 1; i < e.g.length; i++){
+      var a = px(e.g[i - 1][0], e.g[i - 1][1]), b = px(e.g[i][0], e.g[i][1]), dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy)*mpp;
+      if (L < 1 || L > 40) continue; zebra((a[0] + b[0])/2, (a[1] + b[1])/2, dx, dy, L, 4);
+    }
+    e.nd.forEach(function(id){ done[id] = 1; });
+  });
+  R.els.forEach(function(e){
+    if (e.t !== 'n' || done[e.id] || e.c === 'unmarked' || e.c === 'no' || !nodeDir[e.id]) return;
+    var r = nodeDir[e.id], q = px(e.la, e.lo); zebra(q[0], q[1], -r.d[1], r.d[0], r.w, 4);
+  });
+  var t = new THREE.CanvasTexture(cv); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.NearestFilter;
+  if (ROAD.U.tRoad.value && ROAD.U.tRoad.value !== ROAD_BLANK) ROAD.U.tRoad.value.dispose(); ROAD.U.tRoad.value = t; ROAD.U.uRoadHalf.value = H;
+  tiles.group.updateMatrixWorld(true);
+  var P = new THREE.Vector3(); WGS84_ELLIPSOID.getCartographicToPosition(lat0*D2R, lon0*D2R, 0, P); P.applyMatrix4(tiles.group.matrixWorld);
+  var b = basis(P); ROAD.M.makeBasis(b.E, b.U, b.N.clone().negate()).setPosition(P); ROAD.Minv.copy(ROAD.M).invert();
+  ROAD.anchor = {lat:lat0, lon:lon0, P:P.clone()}; roadEach(tiles.group, true);
+}
+/* Relief needs a metre frame under your feet, which the road mask also provides; when the mask has not arrived yet
+   (Overpass is slow) this sets the same frame straight from the ground below the camera, so relief works on landing. */
+function roadLocalFrame(){
+  if (!tiles) return;
+  tiles.group.updateMatrixWorld(true);
+  var inv = new THREE.Matrix4().copy(tiles.group.matrixWorld).invert(), c = {};
+  var hit = new THREE.Raycaster(camera.position, new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion)).intersectObject(tiles.group, true)[0];
+  WGS84_ELLIPSOID.getPositionToCartographic((hit && hit.distance < 1500 ? hit.point : camera.position).clone().applyMatrix4(inv), c);
+  if (!isFinite(c.lat) || !isFinite(c.lon)) return;
+  var P = new THREE.Vector3(); WGS84_ELLIPSOID.getCartographicToPosition(c.lat, c.lon, 0, P); P.applyMatrix4(tiles.group.matrixWorld);
+  var b = basis(P); ROAD.M.makeBasis(b.E, b.U, b.N.clone().negate()).setPosition(P); ROAD.Minv.copy(ROAD.M).invert();
+  ROAD.frame = {lat:c.lat/D2R, lon:c.lon/D2R, P:P.clone()};
+}
+/* the sun the relief is lit by: the Time Machine's own sun when the dial is on, otherwise the real one now */
+function relFrame(){
+  var ref = ROAD.anchor || ROAD.frame; if (!ref) return;
+  var sun;
+  if (TM.on && SKY.sun) sun = SKY.sun;
+  else { var t = performance.now();
+    if (!REL.sun || t - REL.t > 5000){ var A = skyAstro(Date.now(), ref.lat, ref.lon); REL.sun = skyDir(A, A.sun.ra, A.sun.dec, 'sun'); REL.t = t; }
+    sun = REL.sun; }
+  var cloud = WX.on ? WX.cloud : 0;
+  ROAD.U.uRelSun.value.copy(sun.v).normalize();
+  ROAD.U.uRelSunK.value = Math.max(0, Math.min(1, (sun.alt + 2)/12))*(1 - 0.75*cloud);
+  ROAD.U.uRelWet.value = Math.max(rainK, (WX.on && WX.rain > 0.1) ? 0.7 : 0);
+  ROAD.U.uRelAmt.value = REL.on ? 1 : 0;
+  ROAD.U.uRelCam.value.copy(camera.position).applyMatrix4(ROAD.Minv);
+}
+function roadFrame(){
+  if (!ROAD.on || !tiles) return;
+  camera.updateMatrixWorld(true);
+  const active = walk.on && (walk.mode === 'fly' || walk.mode === 'run') && !(TM.on && TM.year < 2025.5);
+  if (active && !ROAD.anchor && (!ROAD.frame || camera.position.distanceTo(ROAD.frame.P) > 2000)) roadLocalFrame();
+  const framed = active && !!(ROAD.anchor || ROAD.frame);
+  ROAD.U.uRoadOn.value = framed ? 1 : 0;
+  ROAD.U.uMaskOn.value = framed && ROAD.anchor ? 1 : 0;
+  if (framed){ ROAD.U.uRoadView.value.multiplyMatrices(ROAD.Minv, camera.matrixWorld); relFrame(); }
+  if (framed && !ROAD.anchor) roadEach(tiles.group, true);
+  if (!active || ROAD.busy || ROAD.n >= ROAD.max) return;
+  var far = !ROAD.anchor || camera.position.clone().applyMatrix4(ROAD.Minv).setY(0).length() > 420, t = performance.now();
+  if (!far){ ROAD.since = 0; return; }
+  if (!ROAD.since){ ROAD.since = t; return; } if (t - ROAD.since < 2000) return;
+  var E = camera.position.clone().applyMatrix4(new THREE.Matrix4().copy(tiles.group.matrixWorld).invert()), c = {}; WGS84_ELLIPSOID.getPositionToCartographic(E, c);
+  ROAD.busy = true; ROAD.n++; ROAD.since = 0;
+  const layer = tiles;
+  roadFetch(c.lat/D2R, c.lon/D2R).then(result=>{ if(tiles===layer)roadBuild(result); }).catch(function(){}).then(function(){ ROAD.busy = false; });
+}
+
 /* ---- every frame */
 function tmFrame(dt){
   if (!TM.on) return;
@@ -2818,12 +3495,13 @@ addEventListener('keydown', function(e){
 var credEl = $('credits');
 (function loop(){
   requestAnimationFrame(loop);
-  var dt = Math.min(clock.getDelta(), 0.1);
+  var rawDt = Math.min(clock.getDelta(), 0.25), dt = Math.min(rawDt, 0.1);
   rainFrame(dt);
   if (tiles && controls){
     flySettle();
     controls.update();
-    if (walk.on) walkFrame(dt);
+    if (walk.on) for (var wt = rawDt; wt > 1e-4; wt -= 0.05) walkFrame(Math.min(wt, 0.05));   // real-time speed even at low frame rates
+    roadFrame();
     camera.updateMatrixWorld();
     tiles.setResolutionFromRenderer(camera, renderer);
     tiles.setCamera(camera);
@@ -2831,21 +3509,58 @@ var credEl = $('credits');
     landPlazaRun();
     try{
       var at = tiles.getAttributions([]);
-      credEl.textContent = (fullMayor && fullMayor.surface.visible?'Calle Mayor · © OpenStreetMap contributors · MDT02 and PNOA © IGN (CC BY 4.0) · Pavement footage by Impressions from Everywhere (CC Attribution) · ':'') + (plazaRunActive && entranceRequested && walk.on ? 'Entrance and courtyard imagery adapted from Impressions from Everywhere · Madrid, First Weekend of Spring (CC Attribution) · ' : '') + at.map(function(a){ return a.value; }).filter(Boolean).join(' · ') + (LIFE.on ? ' · Streets, trees, shops © OpenStreetMap contributors · Models: Cesium (CC BY), PixelMannen / @tomkranis (Fox), vicent091036 (Ferrari, CC BY-NC), Mixamo (Michelle, Soldier walk), Ready Player Me (avatar)' : '') + (TM.on ? ' · Building years: Dirección General del Catastro (CC BY 4.0) · Terrain and aerial photographs: © Instituto Geográfico Nacional de España (CC BY 4.0)' : '');
+      credEl.textContent = (captureQuery.get('walk')==='campus'?'Campus approach: OpenGeoWorld · © OpenStreetMap contributors · ':'') + (fullMayor && fullMayor.surface.visible?'Calle Mayor · © OpenStreetMap contributors · MDT02 and PNOA © IGN (CC BY 4.0) · Pavement footage by Impressions from Everywhere (CC Attribution) · ':'') + (plazaRunActive && entranceRequested && walk.on ? 'Entrance and courtyard imagery adapted from Impressions from Everywhere · Madrid, First Weekend of Spring (CC Attribution) · ' : '') + at.map(function(a){ return a.value; }).filter(Boolean).join(' · ') + (LIFE.on ? ' · Streets, trees, shops © OpenStreetMap contributors · Models: Cesium (CC BY), PixelMannen / @tomkranis (Fox), vicent091036 (Ferrari, CC BY-NC), Mixamo (Michelle, Soldier walk), Ready Player Me (avatar)' : '') + (TM.on ? ' · Building years: Dirección General del Catastro (CC BY 4.0) · Terrain and aerial photographs: © Instituto Geográfico Nacional de España (CC BY 4.0)' : '');
     }catch(e){}
   }
   audioFrame(dt);
   try { lifeFrame(dt); } catch(e){ LIFE.err = String(e && e.message || e); if (!LIFE.errOnce){ LIFE.errOnce = 1; console.error(e); } }
   try { tmFrame(dt); } catch(e){ TM.err = String(e && e.message || e); if (!TM.errOnce){ TM.errOnce = 1; console.error(e); } }
+  if(fullMayor?.surface.visible){
+    if(TM.on && SKY.group?.visible)fullMayor.light.copy(SKY.light);
+    else fullMayor.light.setScalar(1-.28*rainK);
+    plazaVisuals.grade.light.copy(fullMayor.light);
+    plazaVisuals.updateMonument(plazaVisuals.visuals.worldToLocal(plazaLocalCamera.copy(camera.position)));
+  }
+  capturePlacer?.update();
   if (!renderPlazaRun()){
     if (walk.fx > 0.01) composer.render(); else renderer.render(scene, camera);
   }
 })();
 
 var tok = getToken();
-if (tok){ startTiles(tok); flyTo(40.4155, -3.7074, 330, 300); say('connecting…'); }
+if (tok){ startTiles(tok); initialFlight(); say('connecting…'); }
 else { showSetup(true); say('waiting for a token'); }
-window.__strata8 = {get tiles(){ return tiles; }, get TM(){ return TM; }, camera:camera, scene:scene, walk:walk, THREE:THREE, ray:ray, LIFE:LIFE, MODELS:MODELS, YAWOFF:YAWOFF, castL:castL, get controls(){ return controls; }, get FLY(){ return FLY; }, get renderer(){ return renderer; }, TM:TM};
+window.__strata8 = {enterWalk:function(m,p){ return enterWalk(m,p); }, exitWalk:function(){ return exitWalk(); }, get tiles(){ return tiles; }, get TM(){ return TM; }, camera:camera, scene:scene, walk:walk, THREE:THREE, ray:ray, LIFE:LIFE, MODELS:MODELS, YAWOFF:YAWOFF, castL:castL, get controls(){ return controls; }, get FLY(){ return FLY; }, get renderer(){ return renderer; }, TM:TM};
+/* World button: hand the spot under the camera to OpenGeoWorld (opengeoworld/eutopia.js reads lat, lon, name, r). */
+var OGWR = {group:null, busy:false};
+document.getElementById('ogwroads').addEventListener('click', function(){
+  if (OGWR.busy || !tiles) return;
+  if (OGWR.group){ scene.remove(OGWR.group); OGWR.group.traverse(function(o){ if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); OGWR.group = null; $('ogwroads').textContent = '3D roads'; say('3D roads removed'); return; }
+  var inv = new THREE.Matrix4().copy(tiles.group.matrixWorld).invert(), c = {};
+  var hit = new THREE.Raycaster(camera.position, new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion)).intersectObject(tiles.group, true)[0];
+  WGS84_ELLIPSOID.getPositionToCartographic((hit && hit.distance < 1500 ? hit.point : camera.position).clone().applyMatrix4(inv), c);
+  OGWR.busy = true; $('ogwroads').textContent = '3D roads…';
+  import('./opengeoworld/eutopia-roads.js?v=' + Date.now()).then(function(m){ return m.build(window.__strata8, c.lat/D2R, c.lon/D2R, 400, say); })
+    .then(function(g){ OGWR.group = g; $('ogwroads').textContent = 'Remove roads'; })
+    .catch(function(e){ say('3D roads: ' + (e && e.message || e)); $('ogwroads').textContent = '3D roads'; })
+    .then(function(){ OGWR.busy = false; });
+});
+document.getElementById('relief').addEventListener('click', function(){
+  REL.on = !REL.on; ROAD.U.uRelAmt.value = REL.on ? 1 : 0;
+  $('relief').textContent = REL.on ? 'Relief' : 'Relief off';
+  say(REL.on ? 'Relief on: generated micro-surface, lit by the real sun' : 'Relief off: Google\'s tiles as photographed');
+});
+document.getElementById('ogw').addEventListener('click', function(){
+  var lat = 40.477798, lon = -3.689158;
+  try { if (tiles){ var E = camera.position.clone().applyMatrix4(new THREE.Matrix4().copy(tiles.group.matrixWorld).invert()), c = {}; WGS84_ELLIPSOID.getPositionToCartographic(E, c);
+    var hit = new THREE.Raycaster(camera.position, new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion)).intersectObject(tiles.group, true)[0];
+    if (hit && hit.distance < 3000){ var g = {}; WGS84_ELLIPSOID.getPositionToCartographic(hit.point.clone().applyMatrix4(new THREE.Matrix4().copy(tiles.group.matrixWorld).invert()), g); c = g; }
+    lat = c.lat/D2R; lon = c.lon/D2R; } } catch(e){}
+  var name = ($('q') && $('q').value) || 'Eutopia4D place';
+  window.open('opengeoworld/index.html?lat=' + lat.toFixed(6) + '&lon=' + lon.toFixed(6) + '&r=200&name=' + encodeURIComponent(name), '_blank');
+});
+if (captureQuery.get('splat') === 'caleido') import('./captures/caleido-splat/place.js?v=' + Date.now()).then(function(m){ return m.start(window.__strata8); }).catch(function(e){ say('Splat: ' + (e && e.message || e)); });
+if (captureQuery.get('gsplat')) import('./geosplat.js?v=' + Date.now()).then(function(m){ return m.start(window.__strata8, captureQuery.get('gsplat')); }).catch(function(e){ say('Geosplat: ' + (e && e.message || e)); });
 
 /* Water layer lives in its own file; nothing is loaded until the button is pressed. Contract: it reads window.__strata8 {THREE, renderer, scene, camera, tiles, walk, TM?} and #srain. */
 $('water').addEventListener('click', function(){
@@ -2856,5 +3571,7 @@ $('street').addEventListener('click', function(){
 });
 </script>
 <script src="strata-perf.js" defer></script>
+<script src="strata8-menu.js" defer></script>
+<script type="module" src="strata8-me.js"></script>
 </body>
 </html>

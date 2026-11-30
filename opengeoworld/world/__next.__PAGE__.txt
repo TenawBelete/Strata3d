@@ -1,0 +1,9 @@
+1:"$Sreact.fragment"
+2:I[21641,["/opengeoworld/world/_next/static/chunks/3bc68520aa1ccb21.js"],"ClientPageRoot"]
+3:I[23490,["/opengeoworld/world/_next/static/chunks/0cbd95cb7d7c269a.js"],"default"]
+6:I[3971,["/opengeoworld/world/_next/static/chunks/3bc68520aa1ccb21.js"],"OutletBoundary"]
+7:"$Sreact.suspense"
+0:{"buildId":"dWnbx8ZlEJTMkRST2aNFp","rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],[["$","script","script-0",{"src":"/opengeoworld/world/_next/static/chunks/0cbd95cb7d7c269a.js","async":true}]],["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"loading":null,"isPartial":false}
+4:{}
+5:"$0:rsc:props:children:0:props:serverProvidedParams:params"
+8:null

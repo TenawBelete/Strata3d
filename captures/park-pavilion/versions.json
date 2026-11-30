@@ -1,0 +1,47 @@
+[
+ {
+  "v": 1,
+  "file": "park-pavilion.v1.spz",
+  "note": "30000 steps · on foot · GPS fit 2.4 m · 69 MB · held-out sharpness 19.3 dB · cropped with the first (tilted) placement"
+ },
+ {
+  "v": 2,
+  "file": "park-pavilion.v2.spz",
+  "note": "Same training, re-placed level (the phones gave altitude for only 36 of 172 photos) · 2.74M points · 69 MB"
+ },
+ {
+  "v": 3,
+  "file": "park-pavilion.v3.spz",
+  "note": "Light build: the 1.2M most visible points of v2 · 30 MB · faster to load and walk"
+ },
+ {
+  "v": 4,
+  "file": "park-pavilion.v4.spz",
+  "note": "Brightness-matched test, 7000 steps · on foot · GPS fit 2.3 m · 11 MB · held-out sharpness 19.8 dB"
+ },
+ {
+  "v": 5,
+  "file": "park-pavilion.v5.spz",
+  "note": "v2 with the finishing look: floaters removed, ground calmed, light colour polish"
+ },
+ {
+  "v": 6,
+  "file": "park-pavilion.v6.spz",
+  "note": "Full resolution, all photos, 15000 steps · on foot · GPS fit 2.3 m · 69 MB"
+ },
+ {
+  "v": 7,
+  "file": "park-pavilion.v7.spz",
+  "note": "Light build of v6: the 1.2M most visible of 3.1M points · 27 MB · faster to load and walk"
+ },
+ {
+  "v": 8,
+  "file": "park-pavilion.v8.spz",
+  "note": "Full resolution, all photos, 15000 steps · on foot · GPS fit 2.3 m · 89 MB"
+ },
+ {
+  "v": 9,
+  "file": "park-pavilion.v9.spz",
+  "note": "Light build of v8: the 1.2M most visible of 4.0M points · 27 MB · faster to load and walk"
+ }
+]
