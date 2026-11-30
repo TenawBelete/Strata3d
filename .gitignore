@@ -34,3 +34,16 @@ captures/*/*.spz
 _archive/
 Claude outputs/
 __pycache__/
+
+# Eutopia Capture phone app: pairing code and local build outputs
+.inbox-code
+mobile/EutopiaCapture.apk
+mobile/*.log
+mobile/*.done
+mobile/*.failed
+
+# See myself: your photos and your scan stay on this Mac
+me-in/
+me-test-in/
+data/avatar/me.spz
+data/avatar/old/

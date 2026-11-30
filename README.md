@@ -12,6 +12,8 @@ The original Strata source code and documentation are available under the [MIT L
 | Plaza Mayor | Walk through a photographic courtyard and evaluate façade, pavement, and lighting quality at eye level. |
 | Capture pipeline | Convert video into a textured mesh and registered camera poses, then inspect the reconstruction from new viewpoints. |
 | 3D photo captures | Turn 150–250 phone photos into a Gaussian splat placed on the map from their GPS, and walk into it. See the [capture guide](docs/capture-guide.md). |
+| Eutopia Capture app | Android app that takes the photos hands-free with locked exposure and GPS, sends them to the Mac over Wi-Fi, and the capture appears on the map. See [phone app](docs/phone-app.md). |
+| See myself | Your own 3D self on the map at your real height (key P): a friend photographs you standing still, `Eutopia-Me.command` does the rest. See [capture yourself](docs/capture-me.md). |
 
 The browser application and capture builder are separate. Existing captures can be viewed in a modern WebGL browser. Producing new captures requires the RealityKit toolchain described below.
 
