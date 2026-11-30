@@ -22,3 +22,6 @@ _site/
 captures/plaza-pilot*/
 
 .tools/
+
+.capture-jobs/
+captures/take-*/

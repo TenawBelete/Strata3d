@@ -1,6 +1,15 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Strata · Video reconstruction</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#182028;color:#fff;font:15px system-ui}canvas{display:block;width:100vw;height:100dvh;touch-action:none}aside{position:fixed;top:12px;left:12px;max-width:min(470px,95vw);background:#182028ed;padding:12px;border-radius:8px}a{color:#a3dfc9}button,input{font:inherit}p{margin:.5em 0}</style>
-<canvas tabindex="0" aria-label="Walk through the reconstructed scene"></canvas><img id="source" hidden alt="Source frame at the selected camera" style="position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#15191d"><aside><a href="strata8.html">Return to Earth</a>
+<style>*{box-sizing:border-box}body{margin:0;background:#182028;color:#fff;font:15px system-ui}canvas{display:block;width:100vw;height:100dvh;touch-action:none}aside{position:fixed;top:12px;left:12px;max-width:min(470px,95vw);background:#182028ed;padding:12px;border-radius:8px}aside{max-height:94dvh;overflow:auto}details{margin-top:.6em}summary{cursor:pointer}a{color:#a3dfc9}button,input{font:inherit}p{margin:.5em 0}</style>
+<canvas tabindex="0" aria-label="Walk through the reconstructed scene"></canvas><img id="source" hidden alt="Source frame at the selected camera" style="position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#15191d"><aside><a id="return-earth" href="strata8.html">Return to Earth</a> · <a href="strata8.html?survey=1">Pick Earth landmarks</a> <a hidden id="earth-foot">Walk on Earth terrain</a> <a id="mapped" hidden>View aligned capture on Earth</a>
 <form><label>Capture <input required list="available" name="scene" pattern="[a-z0-9][a-z0-9\-]{0,63}" placeholder="Scene name"></label><datalist id="available"></datalist> <button>Open</button></form>
-<p role="status">Enter the scene name printed by the capture builder.</p><button hidden id="reset">Return to camera start</button> <button hidden id="compare">Show source frame</button> <button hidden id="next">Next camera</button></aside>
-<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js"}}</script><script type="module" src="capture.js"></script></html>
+<p role="status">Enter the scene name printed by the capture builder.</p><button hidden id="ground-walk"></button> <button hidden id="reset">Return to camera start</button> <button hidden id="compare">Show source frame</button> <button hidden id="next">Next camera</button><p id="coverage" hidden></p><details id="workstation"><summary>Build from video</summary>
+<p id="workerHelp">For video uploads, start the capture workstation with <code>python3 tools/capture/serve.py</code> and open the address it prints.</p>
+<form id="upload" hidden>
+<p><label>Camera take <input type="file" name="video" required accept=".mov,.mp4,.m4v,.webm"></label></p>
+<p>Use one continuous moving-camera take, 6 seconds to 2 minutes, up to 512 MiB. Move sideways around the subject and keep the same features in successive frames.</p>
+<p><label>Footage credit <input name="source" maxlength="300" required placeholder="Creator, location and rights"></label></p>
+<p><label>Reconstruction <select name="detail"><option value="medium">Medium detail</option><option value="preview">Fast preview</option></select></label></p>
+<button>Upload and reconstruct</button></form>
+<p id="jobStatus" role="status"></p><a hidden id="openJob">Walk through this capture</a>
+</details></aside>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script><script type="module" src="capture.js"></script></html>

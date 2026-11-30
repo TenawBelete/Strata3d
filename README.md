@@ -39,6 +39,8 @@ Click inside the 3D view before using the keyboard. If you just used a search fi
 
 The capture builder requires macOS 14 or later on hardware that supports RealityKit Object Capture, Xcode Command Line Tools, Python 3.11+, and FFmpeg. Set `FFMPEG` to select a specific executable or `SDKROOT` to select a compatible SDK.
 
+For browser upload, run `python3 tools/capture/serve.py` and open the printed address. Expand **Build from video**, choose a MOV, MP4, M4V or WebM file, enter the credit, and select **Upload and reconstruct**. The Mac processes one take at a time at two frames per second. Keep the job URL to resume viewing progress after refreshing. Select **Walk through this capture** when ready. Use **Next camera** and **Show source frame** to inspect the result. Uploaded footage is discarded after processing. Logs and job status are stored under `.capture-jobs/`, reconstructed packages under `captures/take-*/`. These local outputs are ignored by Git. The upload service binds to loopback. Public static deployments continue to serve reviewed captures. Earth alignment uses the separate landmark registration step below.
+
 Start with one shopfront, arch or paving section. Film one continuous pass at native resolution. Walk sideways as well as forwards, return along a different path, and keep the same stonework in consecutive frames. Include both sides of columns, corners and recesses. Capture the façade and ground from several distances under consistent light. Moving crowds, edits, zoom changes and rotation from one fixed spot reduce usable coverage. Reserve a few separately captured viewpoints for checking the result.
 
 ```sh
@@ -46,7 +48,7 @@ python3 tools/capture/build.py "/path/to/your-take.mov" arcade-v1 \
   --fps 2 --detail medium --source "Creator, location, date, and footage rights"
 ```
 
-Open `capture.html?scene=arcade-v1` on the same server. Drag to turn, use WASD to translate and Q/E to change height. Return to camera start restores the estimated opening camera. Coordinates and movement speed are relative to the reconstruction. Survey scale, alignment with Earth and collision surfaces need independent measurements before treating the result as a mapped walk.
+Open `capture.html?scene=arcade-v1` on the same server. Drag to turn, use WASD to translate and Q/E to change height. Return to camera start restores the estimated opening camera. Coordinates and movement speed are relative to the reconstruction. To fit survey scale, align the capture to building and terrain landmarks, and verify it against independent checkpoints, follow [Place a video reconstruction on Earth](docs/mapped-captures.md). Collision surfaces require a separate review.
 
 The builder extracts sequential full-resolution JPEGs, asks RealityKit for camera poses and a textured OBJ, validates the material and texture references, and writes the finished package to `captures/arcade-v1/`. It records each input SHA-256, sampling rate, frame count, detail level and toolchain versions in scene.json. A failed build leaves no selectable partial scene. Use a new scene identifier to compare revisions. The source clip is not copied. Reconstruction can vary with hardware and framework version.
 

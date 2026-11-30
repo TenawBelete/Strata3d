@@ -82,6 +82,7 @@ def main():
     parser.add_argument("--fps", type=int, default=2, choices=range(1, 11))
     parser.add_argument("--detail", choices=["preview", "medium", "full"], default="medium")
     parser.add_argument("--source", required=True, help="Footage credit and source")
+    parser.add_argument("--upload-limits", action="store_true", help="Limit workstation uploads to 240 frames and supported video containers")
     args = parser.parse_args()
     if not re.fullmatch("[a-z0-9][a-z0-9-]{0,63}", args.scene):
         parser.error("Invalid scene name")
@@ -103,16 +104,20 @@ def main():
     out.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent, prefix=".build-") as tmp:
         work = Path(tmp)
-        frames, model, ready = (work / name for name in ["frames","model","ready"])
-        for folder in (frames, model, ready):
+        frames, ready = (work / name for name in ["frames","ready"])
+        for folder in (frames, ready):
             folder.mkdir()
         count = 0
         takes = []
         for video in [args.video,*args.also]:
             first = count+1
-            run(ffmpeg,"-nostdin","-v","error","-i",video,"-map","0:v:0","-vf",f"fps={args.fps}",
-                "-start_number",first,"-q:v","2",frames / "%06d.jpg")
+            input_limits = ["-protocol_whitelist","file","-format_whitelist","mov,matroska,webm"] if args.upload_limits else []
+            frame_limits = ["-frames:v","241"] if args.upload_limits else []
+            run(ffmpeg,"-nostdin","-v","error",*input_limits,"-i",video,"-map","0:v:0","-vf",f"fps={args.fps}",
+                *frame_limits,"-start_number",first,"-q:v","2",frames / "%06d.jpg")
             count = len(list(frames.glob("*.jpg")))
+            if args.upload_limits and count > 240:
+                parser.error("Take exceeds 240 sampled frames. Trim to two minutes or less.")
             if count == first-1:
                 parser.error("No frames extracted from "+video.name)
             with video.open("rb") as stream:
@@ -122,8 +127,20 @@ def main():
             parser.error(f"Only {count} frames. Supply a longer overlapping take.")
         run("xcrun","swiftc","-sdk",sdk,"-parse-as-library",Path(__file__).with_name("reconstruct.swift"),
             "-o",work/"reconstruct")
-        run(work/"reconstruct",frames,model,work/"poses.json",args.detail, "multi" if args.also else "single")
-        package(model,work/"poses.json",frames,ready,dict(source=args.source, takes=takes,
+        # RealityKit can terminate with processError on a previously successful take.
+        # Retry once in a fresh output directory, retaining identical source frames.
+        for attempt in range(2):
+            model = work / f"model-{attempt}"
+            model.mkdir()
+            poses = work / f"poses-{attempt}.json"
+            try:
+                run(work/"reconstruct",frames,model,poses,args.detail, "multi" if args.also else "single")
+                break
+            except subprocess.CalledProcessError as error:
+                if attempt:
+                    raise ValueError("The reconstruction engine stopped twice before it produced a mesh. Try a longer moving-camera take.") from error
+                print("Reconstruction engine stopped. Retrying once from the extracted frames.", flush=True)
+        package(model,poses,frames,ready,dict(source=args.source, takes=takes,
                 frames=count, fps=args.fps, detail=args.detail, macOS=platform.mac_ver()[0],
                 sdk=Path(sdk).name, swift=output("xcrun","swiftc","--version"),
                 extractor=output(ffmpeg,"-version").splitlines()[0]))
