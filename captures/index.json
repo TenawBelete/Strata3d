@@ -1,0 +1,34 @@
+{
+ "about": "3D captures (Gaussian splats placed on the map). Opened with strata8.html?gsplat=<name>. Each folder holds geo.json, versions.json and the .spz files. Eutopia-Capture.command adds new entries.",
+ "captures": [
+  {
+   "name": "park-pavilion",
+   "title": "Park pavilion",
+   "place": "Madrid · phone photos, GPS",
+   "date": "2026-11-29",
+   "kind": "ground"
+  },
+  {
+   "name": "caleido-geo",
+   "title": "IE Tower walkway",
+   "place": "Madrid · filmed route",
+   "date": "2026-11",
+   "kind": "route",
+   "query": "place=ie-tower"
+  },
+  {
+   "name": "southbuilding",
+   "title": "South Building",
+   "place": "Chapel Hill, USA · public photo set",
+   "date": "2026-11-29",
+   "kind": "ground"
+  },
+  {
+   "name": "seneca",
+   "title": "Seneca farm",
+   "place": "Ohio, USA · drone, GPS",
+   "date": "2026-11-29",
+   "kind": "aerial"
+  }
+ ]
+}
