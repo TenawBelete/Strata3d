@@ -11,6 +11,7 @@ The original Strata source code and documentation are available under the [MIT L
 | Earth | Explore geospatial layers and transition from globe flight to ground navigation. |
 | Plaza Mayor | Walk through a photographic courtyard and evaluate façade, pavement, and lighting quality at eye level. |
 | Capture pipeline | Convert video into a textured mesh and registered camera poses, then inspect the reconstruction from new viewpoints. |
+| 3D photo captures | Turn 150–250 phone photos into a Gaussian splat placed on the map from their GPS, and walk into it. See the [capture guide](docs/capture-guide.md). |
 
 The browser application and capture builder are separate. Existing captures can be viewed in a modern WebGL browser. Producing new captures requires the RealityKit toolchain described below.
 
@@ -34,6 +35,7 @@ Click inside the 3D view before using the keyboard. If you just used a search fi
 | Earth · Run | W/A/S/D | Drag or use Left/Right to turn | Hold Shift to sprint; Space jumps; use **Take off** to return to flight |
 | Photographic courtyard | W/A/S/D | Drag or use Left/Right to turn | Hold Shift to move faster in the square; Space jumps in courtyard Run mode |
 | Explore captures | W/A/S/D; Q descends, E rises | Drag or use Left/Right to turn | **Return to camera start** restores the opening camera |
+| 3D photo capture | G walks where the photos were taken, then W/A/S/D | Drag | H capture on/off, T map on/off, V overview, B next version |
 
 ## Reconstruct a new take
 

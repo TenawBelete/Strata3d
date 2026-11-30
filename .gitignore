@@ -26,3 +26,11 @@ captures/plaza-pilot*/
 .capture-jobs/
 captures/take-*/
 captures/caleido-splat/
+
+# Eutopia4D 3D photo captures: work files, photos waiting, splat files (large; hosted separately), local notes
+.splat/
+captures-in/
+captures/*/*.spz
+_archive/
+Claude outputs/
+__pycache__/
