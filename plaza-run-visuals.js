@@ -19,28 +19,15 @@ export async function loadPlazaRunVisuals(THREE, renderer) {
   const entrance=await buildEntrance(THREE,loader,renderer);
   courtyard.visuals.add(entrance);
   entrance.visible=false;
-  const rear=courtyard.visuals.children.find(mesh=>mesh.isMesh && mesh.position.z===92);
   const floorMesh=courtyard.visuals.getObjectByName('Plaza paving');
   const originalFloor=floorMesh.material;
   const filmedFloor=originalFloor.clone();
-  const [interior,cobbles]=await Promise.all([
-    buildPlazaInterior(THREE,loader,renderer),loader.loadAsync('data/plaza-interior/cobbles.jpg')
-  ]);
-  cobbles.colorSpace=THREE.SRGBColorSpace;
-  cobbles.wrapS=cobbles.wrapT=THREE.MirroredRepeatWrapping;
-  cobbles.anisotropy=renderer.capabilities.getMaxAnisotropy();
   filmedFloor.onBeforeCompile=shader=>{
     originalFloor.onBeforeCompile(shader,renderer);
     shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',
       '#include <clipping_planes_fragment>\nif(abs(pavingPoint.x-32.)<4. && pavingPoint.z>=92.) discard;');
-    shader.uniforms.filmedStone={value:cobbles};
-    shader.fragmentShader='uniform sampler2D filmedStone;\n'+shader.fragmentShader.replace('diffuseColor.rgb=mix(paved,paved*stoneContrast,coverage);',`
-      vec3 stone=texture2D(filmedStone,pavingPoint.xz/.96).rgb;
-      float shade=dot(regional,vec3(.25,.65,.10));
-      vec3 tint=mix(vec3(.70,.72,.73),vec3(1.18,.97,.90),smoothstep(.22,.45,shade));
-      tint=mix(tint,vec3(1.55,1.47,1.34),smoothstep(.47,.75,shade));
-      diffuseColor.rgb=stone*tint*mix(.8,1.,smoothstep(.2,3.,border));`);
   };
+  const interior=await buildPlazaInterior(THREE,loader,renderer);
   const terraces=cafeTerraces();
   // Photographs already contain daylight. Keep the terrace furniture in that
   // same exposure regardless of the Earth scene's artificial lighting.
@@ -48,11 +35,12 @@ export async function loadPlazaRunVisuals(THREE, renderer) {
     if(mesh.isMesh)mesh.material=new THREE.MeshBasicMaterial({color:mesh.material.color,side:THREE.DoubleSide});
   });
   interior.add(terraces);
-  const roofs=courtyard.visuals.children.filter(mesh=>mesh.isMesh && mesh!==floorMesh && mesh.geometry.attributes.position.count>=4 && (mesh===rear || Math.abs(mesh.position.x)===61 || mesh.geometry.type==='BufferGeometry'));
-  const roofMaterials=roofs.map(mesh=>{
+  const roofMaterials=courtyard.panoramaWalls.map(mesh=>{
     const original=mesh.material,roof=original.clone();
+    roof.customProgramCacheKey=()=>'plaza-roof-height';
     roof.onBeforeCompile=s=>{
-      s.vertexShader='varying float plazaHeight;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nplazaHeight=position.y+'+mesh.position.y.toFixed(3)+';');
+      s.uniforms.wallOffset={value:mesh.position.y};
+      s.vertexShader='uniform float wallOffset; varying float plazaHeight;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nplazaHeight=position.y+wallOffset;');
       s.fragmentShader='varying float plazaHeight;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(plazaHeight<19.05)discard;');
     };
     return {mesh,original,roof};

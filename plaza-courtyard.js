@@ -35,6 +35,15 @@ export async function courtyardPhotograph(texture, floor, monument, loader, rend
   scene.add(portrait);
   const camera=new THREE.PerspectiveCamera();
   const eye=1.75, originZ=65, halfWidth=61, rearZ=92, joinZ=76;
+  // The panorama is a cylinder about (0, eye, originZ), so one image row is a
+  // fixed angle and the height it marks on a wall grows with that ray's own
+  // depth. Calibrated on the two columns that agree with the survey: the centre
+  // of the north wall at 65 m and its corners at 89.1 m, eaves at 19 m.
+  const eaveHeight=19, cornerDepth=Math.hypot(halfWidth,originZ);
+  const panoFocal=(94-76)/((eaveHeight-eye)*(1/originZ-1/cornerDepth));
+  const panoRow0=76+panoFocal*(eaveHeight-eye)/originZ;
+  const panoRow=(height,depth)=>panoRow0-panoFocal*(height-eye)/depth;
+  const panoramaWalls=[];
   const returns=[
     ['west',rearZ-joinZ,-halfWidth,(rearZ+joinZ)/2,Math.PI/2],
     ['east',12,halfWidth,rearZ-6,-Math.PI/2],
@@ -77,9 +86,10 @@ export async function courtyardPhotograph(texture, floor, monument, loader, rend
         const rise=side==='east'?1.76:-.37;
         pos.setY(i,y-18+rise*weight*Math.max(0,y-19)/3);
       }
-      const west=side==='west', referenceColumn=west?55:1050, eave=west?61:60;
+      const west=side==='west', referenceColumn=west?55:1050;
       const sampleHeight=12;
-      const reference=wallColour(texture.image,referenceColumn/1100,(153-sampleHeight*(153-eave)/19)/205);
+      const joinDepth=Math.hypot(halfWidth,originZ-(west?joinZ:80));
+      const reference=wallColour(texture.image,referenceColumn/1100,(panoRow(0,joinDepth)+(sampleHeight/eaveHeight)*((west?61:60)-panoRow(0,joinDepth)))/205);
       const actual=wallColour(map.image,west?.98:.27,1-sampleHeight/36);
       const gain=reference.map((value,i)=>THREE.MathUtils.clamp(((value+8)/(actual[i]+8))**2,.75,1.28));
       const colors=[];
@@ -95,6 +105,7 @@ export async function courtyardPhotograph(texture, floor, monument, loader, rend
     }
     wall.position.set(x,18,z);
     wall.rotation.y=yaw;
+    panoramaWalls.push(wall);
     scene.add(wall);
   }));
 
@@ -110,12 +121,16 @@ export async function courtyardPhotograph(texture, floor, monument, loader, rend
   const positions=[],uv=[],indices=[];
   const rows=100;
   let count=0;
-  function addColumn(col,angle,eave){
+  function rayDepth(angle){
+    return Math.min(halfWidth/Math.max(.00001,Math.abs(Math.sin(angle))),originZ/Math.max(.00001,Math.cos(angle)));
+  }
+  function addColumn(col,angle,residual){
     const dx=Math.sin(angle),dz=-Math.cos(angle);
-    const depth=Math.min(halfWidth/Math.max(.00001,Math.abs(dx)),originZ/Math.max(.00001,-dz));
+    const depth=rayDepth(angle), groundRow=panoRow(0,depth);
+    const eaveRow=panoRow(eaveHeight,depth)+residual;
     for(let j=0;j<=rows;j++){
       const row=j/rows*153;
-      const wallY=(153-row)*19/(153-eave);
+      const wallY=eaveHeight*(groundRow-row)/(groundRow-eaveRow);
       positions.push(dx*depth,wallY,originZ+dz*depth);
       uv.push(col/1100,1-row/205);
       if(count && j){
@@ -127,9 +142,10 @@ export async function courtyardPhotograph(texture, floor, monument, loader, rend
   }
   columns.slice(1).forEach(([u1,a1,h1],i)=>{
     const [u0,a0,h0]=columns[i],steps=Math.ceil((u1-u0)/5);
+    const r0=h0-panoRow(eaveHeight,rayDepth(a0)), r1=h1-panoRow(eaveHeight,rayDepth(a1));
     for(let k=i?1:0;k<=steps;k++){
       const t=k/steps;
-      addColumn(u0+(u1-u0)*t,a0+(a1-a0)*t,h0+(h1-h0)*t);
+      addColumn(u0+(u1-u0)*t,a0+(a1-a0)*t,r0+(r1-r0)*t);
     }
   });
   const geometry=new THREE.BufferGeometry();
@@ -137,7 +153,9 @@ export async function courtyardPhotograph(texture, floor, monument, loader, rend
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   geometry.setIndex(indices);
   const material=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide,alphaTest:.48});
-  scene.add(new THREE.Mesh(geometry,material));
+  const panorama=new THREE.Mesh(geometry,material);
+  panoramaWalls.push(panorama);
+  scene.add(panorama);
   const draw=(renderer,width,height,pose)=>{
     camera.aspect=width/height;
     const vertical=Math.min(.32,Math.atan(Math.tan(.69)/camera.aspect));
@@ -160,6 +178,7 @@ export async function courtyardPhotograph(texture, floor, monument, loader, rend
       if(mesh.isMesh)mesh.material.opacity=1-photoWeight;
     });
   }
+  draw.panoramaWalls=panoramaWalls;
   draw.visuals=new THREE.Group();
   draw.visuals.add(...scene.children.slice());
   scene.add(draw.visuals);

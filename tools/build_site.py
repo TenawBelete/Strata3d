@@ -11,7 +11,8 @@ APP = """index.html strata8.html strata8-xr.html plaza-survey.html panaderia.htm
 panaderia-exterior.html panaderia-exterior.js panaderia.js plaza-courtyard.js
 plaza-frontage-walls.js plaza-interior.js plaza-run-visuals.js courtyard-weather.js
 plaza-entrance.js plaza-road.js strata-perf.js strata8-street.js strata8-water.js
-calle-mayor.js market-route.js capture.html capture.js capture-model.js capture-place.js""".split()
+calle-mayor.js market-route.js capture.html capture.js capture-model.js capture-place.js
+strata8-menu.js""".split()
 
 
 def main():
@@ -37,6 +38,8 @@ def main():
             ("data",{".bin",".f32",".glb",".jpg",".json",".png",".webp"}),
             ("vendor",{".js",".wasm"})]:
             for path in (ROOT/folder).rglob("*"):
+                if path.is_relative_to(ROOT/"data"/"refs"):
+                    continue
                 if path.is_file() and (path.suffix in extensions or path.name=="LICENSE"):
                     copy(path)
         for slug in json.loads((ROOT/"captures/release.json").read_text()):
