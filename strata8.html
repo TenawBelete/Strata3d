@@ -3495,12 +3495,12 @@ addEventListener('keydown', function(e){
 var credEl = $('credits');
 (function loop(){
   requestAnimationFrame(loop);
-  var dt = Math.min(clock.getDelta(), 0.1);
+  var rawDt = Math.min(clock.getDelta(), 0.25), dt = Math.min(rawDt, 0.1);
   rainFrame(dt);
   if (tiles && controls){
     flySettle();
     controls.update();
-    if (walk.on) walkFrame(dt);
+    if (walk.on) for (var wt = rawDt; wt > 1e-4; wt -= 0.05) walkFrame(Math.min(wt, 0.05));   // real-time speed even at low frame rates
     roadFrame();
     camera.updateMatrixWorld();
     tiles.setResolutionFromRenderer(camera, renderer);
