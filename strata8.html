@@ -181,6 +181,7 @@
       <button role="menuitem" data-icon="🌐" data-desc="OpenGeoWorld: avatar, drone, export" id="ogw" class="mi go" title="Open this spot in OpenGeoWorld (open data, walk as an avatar or fly a drone, GLB / GeoJSON / 3D Tiles export). Builds from OpenStreetMap, terrain and PNOA photos in your browser.">World</button>
       <button role="menuitem" data-icon="🥽" data-desc="AR / VR on your table" id="xrtab" class="mi go" title="Plaza Mayor as a model on your table: AR / VR on a Meta Quest or an Android phone, 3D view here (own page: strata8-xr.html)" onclick="location.href='strata8-xr.html'">Table</button>
       <button role="menuitem" data-icon="🔑" data-desc="Change the access token" class="mi" id="tok" title="Change the access token">Token</button>
+      <button role="menuitem" data-icon="🧍" data-desc="Your avatar, at your height · key P" id="me-btn" class="mi">See myself</button>
       </div>
     </div>
     <span class="spacer"></span>
@@ -3494,12 +3495,12 @@ addEventListener('keydown', function(e){
 var credEl = $('credits');
 (function loop(){
   requestAnimationFrame(loop);
-  var dt = Math.min(clock.getDelta(), 0.1);
+  var rawDt = Math.min(clock.getDelta(), 0.25), dt = Math.min(rawDt, 0.1);
   rainFrame(dt);
   if (tiles && controls){
     flySettle();
     controls.update();
-    if (walk.on) walkFrame(dt);
+    if (walk.on) for (var wt = rawDt; wt > 1e-4; wt -= 0.05) walkFrame(Math.min(wt, 0.05));   // real-time speed even at low frame rates
     roadFrame();
     camera.updateMatrixWorld();
     tiles.setResolutionFromRenderer(camera, renderer);
@@ -3571,5 +3572,6 @@ $('street').addEventListener('click', function(){
 </script>
 <script src="strata-perf.js" defer></script>
 <script src="strata8-menu.js" defer></script>
+<script type="module" src="strata8-me.js"></script>
 </body>
 </html>

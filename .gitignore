@@ -41,3 +41,9 @@ mobile/EutopiaCapture.apk
 mobile/*.log
 mobile/*.done
 mobile/*.failed
+
+# See myself: your photos and your scan stay on this Mac
+me-in/
+me-test-in/
+data/avatar/me.spz
+data/avatar/old/
