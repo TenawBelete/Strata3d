@@ -2,11 +2,19 @@
  "about": "3D captures (Gaussian splats placed on the map). Opened with strata8.html?gsplat=<name>. Each folder holds geo.json, versions.json and the .spz files. Eutopia-Capture.command adds new entries.",
  "captures": [
   {
+   "name": "park-1130-1224",
+   "title": "Park 1130 1224",
+   "place": "phone photos, GPS",
+   "date": "2026-11-30",
+   "kind": "ground"
+  },
+  {
    "name": "park-pavilion",
    "title": "Park pavilion",
    "place": "Madrid · phone photos, GPS",
    "date": "2026-11-29",
-   "kind": "ground"
+   "kind": "ground",
+   "start_photo": "IMG_20261129_125012_HDR.jpg"
   },
   {
    "name": "caleido-geo",

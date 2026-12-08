@@ -15,16 +15,20 @@ class MacLink(private val host: String, private val code: String) {
         return URL("http://$base$path" + if (query.isEmpty()) "" else "?$query")
     }
 
-    private fun call(method: String, u: URL, body: File? = null, timeoutMs: Int = 15000): JSONObject {
+    private fun call(method: String, u: URL, body: File? = null, timeoutMs: Int = 15000, progress: (Long) -> Unit = {}): JSONObject {
         val c = u.openConnection() as HttpURLConnection
         c.requestMethod = method
-        c.connectTimeout = timeoutMs; c.readTimeout = timeoutMs * 4
+        c.connectTimeout = timeoutMs; c.readTimeout = if (body != null) 10*60_000 else timeoutMs * 4
         c.setRequestProperty("X-Eutopia-Code", code)
         if (body != null) {
             c.doOutput = true
-            c.setFixedLengthStreamingMode(body.length())
-            c.setRequestProperty("Content-Type", "image/jpeg")
-            body.inputStream().use { input -> c.outputStream.use { input.copyTo(it, 1 shl 16) } }
+            c.setFixedLengthStreamingMode(body.length())     // streamed: a 1 GB video never sits in memory
+            c.setRequestProperty("Content-Type", when (body.extension.lowercase()) {
+                "mp4" -> "video/mp4"; "mov" -> "video/quicktime"; "json" -> "application/json"; else -> "image/jpeg" })
+            body.inputStream().use { input -> c.outputStream.use { out ->
+                val buf = ByteArray(1 shl 18); var sent = 0L
+                while (true) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n); sent += n; progress(sent) }
+            } }
         } else if (method == "POST") {
             c.doOutput = true; c.setFixedLengthStreamingMode(0); c.outputStream.close()
         }
@@ -37,7 +41,8 @@ class MacLink(private val host: String, private val code: String) {
     }
 
     fun hello(): JSONObject = call("GET", url("/hello"), timeoutMs = 4000)
-    fun upload(capture: String, file: File): JSONObject = call("PUT", url("/upload", "capture" to capture, "file" to file.name), file)
+    fun upload(capture: String, file: File, progress: (Long) -> Unit = {}): JSONObject =
+        call("PUT", url("/upload", "capture" to capture, "file" to file.name), file, progress = progress)
     fun start(capture: String, quality: String): JSONObject = call("POST", url("/start", "capture" to capture, "quality" to quality))
     fun status(capture: String): JSONObject = call("GET", url("/status", "capture" to capture))
 }

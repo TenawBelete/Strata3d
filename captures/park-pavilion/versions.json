@@ -2,22 +2,22 @@
  {
   "v": 1,
   "file": "park-pavilion.v1.spz",
-  "note": "30000 steps · on foot · GPS fit 2.4 m · 69 MB · held-out sharpness 19.3 dB · cropped with the first (tilted) placement"
+  "note": "30000 steps \u00b7 on foot \u00b7 GPS fit 2.4 m \u00b7 69 MB \u00b7 held-out sharpness 19.3 dB \u00b7 cropped with the first (tilted) placement"
  },
  {
   "v": 2,
   "file": "park-pavilion.v2.spz",
-  "note": "Same training, re-placed level (the phones gave altitude for only 36 of 172 photos) · 2.74M points · 69 MB"
+  "note": "Same training, re-placed level (the phones gave altitude for only 36 of 172 photos) \u00b7 2.74M points \u00b7 69 MB"
  },
  {
   "v": 3,
   "file": "park-pavilion.v3.spz",
-  "note": "Light build: the 1.2M most visible points of v2 · 30 MB · faster to load and walk"
+  "note": "Light build: the 1.2M most visible points of v2 \u00b7 30 MB \u00b7 faster to load and walk"
  },
  {
   "v": 4,
   "file": "park-pavilion.v4.spz",
-  "note": "Brightness-matched test, 7000 steps · on foot · GPS fit 2.3 m · 11 MB · held-out sharpness 19.8 dB"
+  "note": "Brightness-matched test, 7000 steps \u00b7 on foot \u00b7 GPS fit 2.3 m \u00b7 11 MB \u00b7 held-out sharpness 19.8 dB"
  },
  {
   "v": 5,
@@ -27,21 +27,84 @@
  {
   "v": 6,
   "file": "park-pavilion.v6.spz",
-  "note": "Full resolution, all photos, 15000 steps · on foot · GPS fit 2.3 m · 69 MB"
+  "note": "Full resolution, all photos, 15000 steps \u00b7 on foot \u00b7 GPS fit 2.3 m \u00b7 69 MB"
  },
  {
   "v": 7,
   "file": "park-pavilion.v7.spz",
-  "note": "Light build of v6: the 1.2M most visible of 3.1M points · 27 MB · faster to load and walk"
+  "note": "Light build of v6: the 1.2M most visible of 3.1M points \u00b7 27 MB \u00b7 faster to load and walk"
  },
  {
   "v": 8,
   "file": "park-pavilion.v8.spz",
-  "note": "Full resolution, all photos, 15000 steps · on foot · GPS fit 2.3 m · 89 MB"
+  "note": "Full resolution, all photos, 15000 steps \u00b7 on foot \u00b7 GPS fit 2.3 m \u00b7 89 MB"
  },
  {
   "v": 9,
   "file": "park-pavilion.v9.spz",
-  "note": "Light build of v8: the 1.2M most visible of 4.0M points · 27 MB · faster to load and walk"
+  "note": "Light build of v8: the 1.2M most visible of 4.0M points \u00b7 27 MB \u00b7 faster to load and walk"
+ },
+ {
+  "v": 10,
+  "file": "park-pavilion.v10.spz",
+  "note": "7000 steps \u00b7 on foot \u00b7 GPS fit 2.7 m \u00b7 28 MB \u00b7 held-out sharpness 18.6 dB"
+ },
+ {
+  "v": 11,
+  "file": "park-pavilion.v11.spz",
+  "note": "Best quality: 30000 steps at 1920 px, 741 photos \u00b7 on foot \u00b7 GPS fit 2.6 m \u00b7 90 MB \u00b7 held-out sharpness 18.7 dB"
+ },
+ {
+  "v": 12,
+  "file": "park-pavilion.v12.spz",
+  "note": "Light build of v11: the 1.2M most visible of 3.9M points \u00b7 27 MB \u00b7 faster to load and walk"
+ },
+ {
+  "v": 13,
+  "file": "park-pavilion.v13.spz",
+  "note": "LiDAR start + free-space carving: 30000 steps at 1920 px, 741 photos \u00b7 on foot \u00b7 GPS fit 2.6 m \u00b7 89 MB \u00b7 held-out sharpness 18.5 dB"
+ },
+ {
+  "v": 14,
+  "file": "park-pavilion.v14.spz",
+  "note": "Light build of v13: the 1.2M most visible of 3.9M points \u00b7 27 MB \u00b7 faster to load and walk"
+ },
+ {
+  "v": 15,
+  "file": "park-pavilion.v15.spz",
+  "note": "Web build: 30000 steps at 1920 px, at most 1.2M splats, coarse-to-fine, 741 photos \u00b7 on foot \u00b7 GPS fit 2.6 m \u00b7 26 MB \u00b7 held-out sharpness 18.5 dB"
+ },
+ {
+  "v": 16,
+  "file": "park-pavilion.v16.spz",
+  "note": "v15 cleaned with the LiDAR survey: sky taken out of the trees, floating splats removed, far ground pressed onto the surveyed ground \u00b7 1.09M points \u00b7 24 MB"
+ },
+ {
+  "v": 17,
+  "file": "park-pavilion.v17.core.spz",
+  "outer": "park-pavilion.v17.outer.spz",
+  "mask": "park-pavilion.v17.mask.json",
+  "note": "v16 split by photo coverage: the map shows wherever the photos did not reach, needles shortened \u00b7 1.05M + 36k points \u00b7 24 MB"
+ },
+ {
+  "v": 19,
+  "file": "park-pavilion.v19.core.spz",
+  "outer": "park-pavilion.v19.outer.spz",
+  "mask": "park-pavilion.v19.mask.json",
+  "note": "v17 with sky-tinted splats recoloured from their nearest good neighbours (155k: blue in the trees, pale flakes on the ground) \u00b7 0.92M + 0.17M points \u00b7 23 MB"
+ },
+ {
+  "v": 20,
+  "file": "park-pavilion.v20.core.spz",
+  "outer": "park-pavilion.v20.outer.spz",
+  "mask": "park-pavilion.v20.mask.json",
+  "note": "Full size, this Mac only: v11 (3.9M splats) with v19's clean-up \u00b7 78 MB"
+ },
+ {
+  "v": 22,
+  "file": "park-pavilion.v22.core.spz",
+  "outer": "park-pavilion.v22.outer.spz",
+  "mask": "park-pavilion.v22.mask.json",
+  "note": "This Mac only, research: 741 photos + 180 views cleaned by NVIDIA Difix (non-commercial licence), v11 recipe \u00b7 held-out 18.63 dB (v11 18.67) \u00b7 78 MB"
  }
 ]

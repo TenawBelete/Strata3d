@@ -62,6 +62,13 @@ cand = [unit(up_plain.mean(0)), unit(up_exif.mean(0))]
 best = max(cand, key=lambda c: abs(c@axis))
 U = axis*np.sign(best@axis) if S[2] < 0.6*S[1] else best
 print('up from the photo rings (agreement %.2f, ring flatness %.2f)' % (abs(best@axis), S[2]/S[1]))
+# a consistent reconstruction has (nearly) every photo upright; a folded one has two groups pointing opposite ways
+ups = up_exif if best is cand[1] else up_plain
+e = np.linalg.svd(ups, full_matrices=False)[2][0]
+flip = min(float(np.mean(ups@e > 0.5)), float(np.mean(ups@e < -0.5)))
+if flip > 0.15:
+    sys.exit('the photo positions are inconsistent (%.0f%% of photos upside down relative to the rest): the 3D reconstruction folded. '
+             'Take the photos with more background in view, or rerun with stronger matching.' % (100*flip))
 
 # the point all photos look at
 A = np.zeros((3, 3)); b = np.zeros(3)

@@ -1,12 +1,14 @@
 #!/bin/bash
 # Eutopia4D — one-click capture pipeline.
 #   1. Put a folder of phone photos in  Strata3d/captures-in/<place-name>/   (JPGs, location ON in the camera)
+#      — or a walk-and-film video from the Eutopia Capture app (MP4 + track.json): the sharpest frames are picked
 #   2. Double-click this file.   (Full guide: docs/capture-guide.md)
 # For every folder not done yet: resize → COLMAP (camera poses) → GPS georeference → Brush (training on the GPU)
 # → score, crop, clean, compress → a new version in captures/<place-name>/ → opens it on the map.
 # Re-running continues where it stopped. Change STEPS for speed vs quality (30000 ≈ 2 h, 7000 ≈ 25 min).
 STEPS=${STEPS:-30000}
 MAXPX=2048
+caffeinate -dims -w $$ &   # keep the Mac awake for the whole run (it was only kept awake while training)
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 ROOT="$(cd "$(dirname "$0")" && pwd)"; cd "$ROOT" || exit 1
 T="$ROOT/.tools"; BRUSH="$T/brush/brush_app"; VENV="$T/venv"; ST="$T/node/node_modules/.bin/splat-transform"
@@ -33,6 +35,11 @@ for IN in "$ROOT"/captures-in/*/; do
   [ -f "$W/finished.$STEPS" ] && continue
   found=1; exec > >(tee -a "$W/pipeline.log") 2>&1
   say "$NAME: start ($STEPS training steps)"
+
+  VIDS=("$IN"*.mp4 "$IN"*.mov)
+  if [ ${#VIDS[@]} -gt 0 ] && [ ! -f "$W/frames.done" ]; then say "$NAME 0/5: picking the sharpest frames from the video (walk-and-film)"
+    "$PY" tools/splat/frames.py "$IN" || fail "could not read the video (is ffmpeg installed? brew install ffmpeg)"
+    rm -f "$W/images.done" "$W/colmap.done"; touch "$W/frames.done"; fi
 
   if [ ! -f "$W/images.done" ]; then say "$NAME 1/5: copying and resizing photos (keeps GPS)"
     rm -rf "$W/images"; mkdir -p "$W/images"
@@ -62,11 +69,23 @@ for f in fs:
     sharp[f] = float(np.asarray(t.filter(ImageFilter.FIND_EDGES), np.float32).var())
 med = float(np.median(list(sharp.values()))) if sharp else 0
 blurry = [f for f in fs if sharp[f] < 0.35*med]
+# HDR shots on many Android phones store latitude/longitude but no altitude; COLMAP then treats the whole
+# position as unknown and matches the wrong photos. Give those the median altitude of the others.
+alts = []
+for f in fs:
+    try: alts.append(float(Image.open(os.path.join(src, f)).getexif().get_ifd(34853)[6]))
+    except Exception: pass
+alt0 = float(np.median(alts)) if alts else 0.0; fixed = 0
+from PIL.TiffImagePlugin import IFDRational
 n = g = 0; sizes = {}
 for f in fs:
     if f in blurry: continue
     im = Image.open(os.path.join(src, f)); ex = im.info.get('exif', b''); o = im.getexif().get(274, 1)
-    if realgps(im): g += 1
+    if realgps(im):
+        g += 1
+        exo = im.getexif(); gi = exo.get_ifd(34853)
+        if 6 not in gi:
+            gi[5] = b'\x00'; gi[6] = IFDRational(round(alt0*100), 100); ex = exo.tobytes(); fixed += 1
     if cb > 0:   # cut the band that is at the bottom of the picture as the person saw it
         w, h = im.size
         box = {6: (int(w*cb), 0, w, h), 8: (0, 0, w - int(w*cb), h), 3: (0, int(h*cb), w, h)}.get(o, (0, 0, w, h - int(h*cb)))
@@ -76,6 +95,7 @@ for f in fs:
     sizes[im.size] = sizes.get(im.size, 0) + 1
     im.convert('RGB').save(os.path.join(dst, f), quality=95, exif=ex); n += 1
 print('%d photos used, %d with GPS, %d skipped by skip.txt, %d blurry dropped %s, sizes %s' % (n, g, len(skip), len(blurry), blurry[:8], sizes))
+if fixed: print('%d photos had no GPS altitude (HDR shots); gave them the median altitude, %.0f m' % (fixed, alt0))
 # brightness consistency: auto exposure and HDR change the look from photo to photo, which blurs the result
 evs = []
 for f in fs:
@@ -94,7 +114,10 @@ PYX
     cd "$W"; rm -rf db.db sparse undistorted txt; mkdir -p sparse txt
     N=$(ls images | wc -l)
     colmap feature_extractor --database_path db.db --image_path images --ImageReader.single_camera_per_folder 1 --ImageReader.camera_model SIMPLE_RADIAL || fail "feature extraction failed"
-    if [ "$N" -le 350 ]; then colmap exhaustive_matcher --database_path db.db; else colmap spatial_matcher --database_path db.db --SpatialMatching.max_num_neighbors 50; fi || fail "matching failed"
+    if [ "$N" -le 350 ]; then colmap exhaustive_matcher --database_path db.db
+    elif [ -f "$IN/.from-video" ]; then   # a long walk on video: neighbours in time, then neighbours in space (closes the loop)
+      colmap sequential_matcher --database_path db.db --SequentialMatching.overlap 20 && colmap spatial_matcher --database_path db.db --SpatialMatching.max_num_neighbors 30
+    else colmap spatial_matcher --database_path db.db --SpatialMatching.max_num_neighbors 50; fi || fail "matching failed"
     colmap mapper --database_path db.db --image_path images --output_path sparse || fail "COLMAP could not build a model"
     BEST=""; BN=0
     for m in sparse/*; do k=$(colmap model_analyzer --path "$m" 2>&1 | grep -i 'Registered images' | grep -o '[0-9]*$'); [ "${k:-0}" -gt "$BN" ] && BN=$k && BEST=$m; done
