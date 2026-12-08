@@ -5,7 +5,8 @@
 # Photos → COLMAP (where each photo was taken) → Brush (training) → cut you out, stand you up, scale you to your height
 # (data/avatar/me.json) → data/avatar/me.spz. The previous one is kept in data/avatar/old/.
 STEPS=${STEPS:-20000}
-MAXPX=2048
+MAXPX=${MAXPX:-2048}
+caffeinate -dims -w $$ &   # keep the Mac awake for the whole run (it was only kept awake while training)
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 ROOT="$(cd "$(dirname "$0")" && pwd)"; cd "$ROOT" || exit 1
 T="$ROOT/.tools"; BRUSH="$T/brush/brush_app"; PY="$T/venv/bin/python"; ST="$T/node/node_modules/.bin/splat-transform"
@@ -61,8 +62,8 @@ PYX
 if [ ! -f "$W/colmap.done" ]; then say "2/4: finding where each photo was taken (COLMAP)"
   cd "$W"; rm -rf db.db sparse undistorted txt; mkdir -p sparse txt
   N=$(ls images | wc -l | tr -d ' ')
-  colmap feature_extractor --database_path db.db --image_path images --ImageReader.single_camera $SINGLE --ImageReader.camera_model SIMPLE_RADIAL || fail "feature extraction failed"
-  colmap exhaustive_matcher --database_path db.db || fail "matching failed"
+  colmap feature_extractor --database_path db.db --image_path images --ImageReader.single_camera $SINGLE --ImageReader.camera_model SIMPLE_RADIAL $FEAT_ARGS || fail "feature extraction failed"
+  colmap exhaustive_matcher --database_path db.db $MATCH_ARGS || fail "matching failed"
   colmap mapper --database_path db.db --image_path images --output_path sparse || fail "COLMAP could not build a model"
   BEST=""; BN=0
   for m in sparse/*; do k=$(colmap model_analyzer --path "$m" 2>&1 | grep -i 'Registered images' | grep -o '[0-9]*$'); [ "${k:-0}" -gt "$BN" ] && BN=$k && BEST=$m; done

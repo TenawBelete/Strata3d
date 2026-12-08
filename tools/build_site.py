@@ -12,7 +12,7 @@ panaderia-exterior.html panaderia-exterior.js panaderia.js plaza-courtyard.js
 plaza-frontage-walls.js plaza-interior.js plaza-run-visuals.js courtyard-weather.js
 plaza-entrance.js plaza-road.js strata-perf.js strata8-street.js strata8-water.js
 calle-mayor.js market-route.js capture.html capture.js capture-model.js capture-place.js
-strata8-menu.js geosplat.js strata8-me.js""".split()
+strata8-menu.js geosplat.js strata8-me.js strata8-live.js""".split()
 
 
 def main():
@@ -42,6 +42,7 @@ def main():
                     continue
                 if path.is_file() and (path.suffix in extensions or path.name=="LICENSE"):
                     copy(path)
+        copy(ROOT/"data/building-samples/eiffel-tower.mp4")
         for slug in json.loads((ROOT/"captures/release.json").read_text()):
             if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}",slug):
                 raise ValueError("Invalid release identifier")

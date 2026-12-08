@@ -86,16 +86,28 @@ export async function start(S, name) {
     vi = versions.length - 1;
     for (let k = versions.length - 1; k >= 0; k--) if (!/^Light build/.test(versions[k].note || '')) { vi = k; break; }
   }
-  const fileOf = i => dir + (i >= 0 ? versions[i].file : name + '.spz');
-  let mesh = newMesh(fileOf(vi)), lift = 0;
-  function newMesh(url) { const m = new Spark.SplatMesh({ url }); m.frustumCulled = false; return m; }
+  // phones and small laptops get the version's small build (about a third of a million points) when there is one
+  const small = query.get('lite') === '1' || (query.get('lite') !== '0' &&
+    (window.STRATA_TIER === 'low' || matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4));
+  const fileOf = i => dir + (i >= 0 ? ((small && versions[i].mobile) || versions[i].file) : name + '.spz');
+  // the part of a version beyond the photos' coverage (far trees, background): shown on foot, hidden in flight
+  const outerOf = i => (i >= 0 && !small && versions[i].outer) ? dir + versions[i].outer : null;
+  let mesh = newMesh(fileOf(vi)), lift = 0, outer = outerOf(vi) ? newMesh(outerOf(vi), true) : null;
+  function newMesh(url, quiet) {
+    const m = new Spark.SplatMesh({ url, onProgress: quiet ? undefined : e => {
+      if (e.loaded) ui.status(e.total && e.loaded >= e.total ? 'Preparing the 3D view… (a few seconds)' :
+        'Loading the 3D capture… ' + (e.total ? Math.round(e.loaded*100/e.total) + '% of ' + (e.total/1e6).toFixed(0) : (e.loaded/1e6).toFixed(0)) + ' MB');
+    } });
+    m.frustumCulled = false; return m;
+  }
   function place(dz) {
     lift = dz;
     new T.Matrix4().multiplyMatrices(W0, new T.Matrix4().makeTranslation(0, 0, zc + dz)).multiply(M)
       .decompose(mesh.position, mesh.quaternion, mesh.scale);
     mesh.updateMatrixWorld(true);
+    if (outer) { outer.position.copy(mesh.position); outer.quaternion.copy(mesh.quaternion); outer.scale.copy(mesh.scale); outer.updateMatrixWorld(true); }
   }
-  place(0); splatScene.add(mesh);
+  place(0); splatScene.add(mesh); if (outer) splatScene.add(outer);
   ui.status('Loading the capture and the map…');
   let haveSplat = true;
   try { await mesh.initialized; } catch (e) { haveSplat = false; mesh.visible = false; ui.status('Could not load the capture file.'); }
@@ -107,6 +119,9 @@ export async function start(S, name) {
     ui.status('Loading version ' + versions[i].v + '…');
     const next = newMesh(fileOf(i)), visible = mesh.visible;
     await next.initialized;
+    if (outer) { splatScene.remove(outer); outer.dispose && outer.dispose(); outer = null; }
+    if (outerOf(i)) { outer = newMesh(outerOf(i), true); splatScene.add(outer); }
+    maskFor(i);
     const old = mesh; mesh = next; vi = i; place(lift); mesh.visible = visible;
     splatScene.add(mesh); splatScene.remove(old); old.dispose && old.dispose();
     api.mesh = mesh; ui.versions(versions, vi, k => { manual = true; setVersion(k); }); ui.stats(stats()); ui.status('');
@@ -141,9 +156,10 @@ export async function start(S, name) {
     return hits.length ? hits[hits.length - 1].point.clone().sub(O).dot(up) : null;
   };
   let diffs = [];
-  function measure() {                                           // -> median Google ground, fills diffs
+  function measure(step = 1) {                                   // -> median Google ground, fills diffs
     const gz = []; diffs = [];
-    for (const c of cams) {
+    for (let i = 0; i < cams.length; i += step) {
+      const c = cams[i];
       if (c[3] === null) continue;
       const g = googleZ(c[0], c[1]); if (g === null) continue;
       gz.push(g); diffs.push(g - (c[3] + zc));
@@ -175,29 +191,45 @@ export async function start(S, name) {
   const rCut = geo.cut_radius || (aerial ? Math.max(20, r90 + 6) : Math.max(120, r90 + 60));   // = the pipeline's crop
   const centre = enu(cx, cy, gGround);
   // Google's ground goes too: where both grounds overlap they fight in the depth buffer (a checkered pattern).
-  const cut = googleCut(T, tiles, centre, up, rCut, aerial ? [-6, 80] : [-6, 30]);
+  const cut = googleCut(T, tiles, centre, up, rCut, aerial ? [-6, 80] : [-6, 30], { O, east, north });
   let cutWanted = true;
+  // A version may carry a coverage mask (1 m grid of where the photos pin the ground down). In the air the
+  // map is then cut only there, so the area around the walked path shows Google's map, not a pale hole.
+  async function maskFor(i) {
+    const f = versions && i >= 0 && versions[i].mask;
+    cut.setMask(f ? await fetch(dir + f, { cache: 'no-cache' }).then(r => r.json()).catch(() => null) : null);
+  }
+  maskFor(vi);
   // On foot only: from the air an on-foot capture never saw roofs and backyards, so Google stays whole.
   loop(() => {
     const d = S.camera.position.clone().sub(centre), h = d.dot(up), hz = d.addScaledVector(up, -h).length();
-    cut.on = cutWanted && mesh.visible && (aerial || (h < 40 && hz < rCut*1.6));
+    // in the air the map is cut only where the photos pin the ground down (no pale hole around the path);
+    // on foot the whole circle stays cut: Google's own trees and roofs would cross the photographed scene
+    const fly = cut.hasMask && h > 6;
+    cut.maskOn = fly;
+    cut.foot = cut.hasMask; cut.groundZ = zc + lift;              // the map's flat ground stays as a floor under the capture
+    if (outer) outer.visible = mesh.visible && !fly;
+    cut.on = cutWanted && mesh.visible && (aerial || fly || (h < 40 && hz < rCut*1.6));
     window.__captureDaylight = mesh.visible && h < 40 && hz < rCut*1.2;   // keep the photos' real colours on foot
   });
   // Walking: Google's tree blobs inside the cut are invisible, so they must not stop or lift the walker.
   window.__hitFilter = p => !cut.on || !cut.contains(p);
 
   // Tiles keep refining after the first snap (a coarse tile can read 100 m off and still look 'stable'):
-  // re-measure every 1.5 s for three minutes and follow Google's ground if it moves.
-  const t0 = performance.now();
+  // re-measure for up to three minutes and follow Google's ground if it moves. Each check casts a ray per photo
+  // into the map, which froze the page for about a quarter of a second, so it now samples about 60 photos,
+  // every 3 s, and stops once the ground has held still for five checks in a row.
+  const t0 = performance.now(), step = Math.max(1, Math.floor(cams.length/60));
+  let still = 0;
   (function refine() {
-    if (performance.now() - t0 > 180000) return;
-    const g = measure();
-    if (g !== null && diffs.length >= need) {
+    if (performance.now() - t0 > 180000 || still >= 5) return;
+    const g = measure(step);
+    if (g !== null && diffs.length >= Math.min(need, 20)) {
       const m = median(diffs);
-      if (Math.abs(m - lift) > 0.3) { place(m); gGround = g; centre.copy(enu(cx, cy, g)); api.heightOffset = shift = m; }
+      if (Math.abs(m - lift) > 0.3) { place(m); gGround = g; centre.copy(enu(cx, cy, g)); api.heightOffset = shift = m; still = 0; } else still++;
       spread = median(diffs.map(v => Math.abs(v - m))); Object.assign(api, { groundSamples: diffs.length, groundSpread: spread }); ui.stats(stats());
     }
-    setTimeout(refine, 1500);
+    setTimeout(refine, 3000);
   })();
 
   // ---- walk where the photographer stood ----------------------------------------------------------
@@ -277,12 +309,22 @@ export async function start(S, name) {
   }
   Object.assign(api, { spark, viewFromPhoto, cut, cutRadius: rCut, setCut: v => { cutWanted = !!v; sync(); }, walkHere, googleZ, haveSplat, setVersion,
     mesh, overview, enu, up, get version() { return versions ? versions[vi].v : null; } });
+  // Open at ground level from the capture's best photo spot (start_photo in captures/index.json): from above,
+  // the edges the photos never saw show as haze. ?view=above keeps the view from above.
+  const startPhoto = query.get('view') === 'above' || query.get('photo') ? null : meta && meta.start_photo;
+  if (haveSplat && startPhoto && viewFromPhoto(startPhoto)) ui.status('Ready · press G to walk · V for the view from above');
 }
 
 // ===================================================================================================
 // Google mesh cut: a vertical cylinder around the capture where the map's own surfaces are discarded.
-function googleCut(T, tiles, centre, up, radius, [hMin, hMax]) {
-  const u = { uGsOn: { value: 1 }, uGsC: { value: centre }, uGsUp: { value: up.clone() }, uGsR: { value: radius }, uGsH: { value: new T.Vector2(hMin, hMax) } };
+function googleCut(T, tiles, centre, up, radius, [hMin, hMax], frame) {
+  const blank = new T.DataTexture(new Uint8Array([0]), 1, 1, T.RedFormat, T.UnsignedByteType); blank.needsUpdate = true;
+  const u = { uGsOn: { value: 1 }, uGsC: { value: centre }, uGsUp: { value: up.clone() }, uGsR: { value: radius }, uGsH: { value: new T.Vector2(hMin, hMax) },
+    uGsMOn: { value: 0 }, uGsM: { value: blank }, uGsMB: { value: new T.Vector4(0, 0, 1, 1) },
+    uGsO: { value: frame.O.clone() }, uGsE: { value: frame.east.clone() }, uGsN: { value: frame.north.clone() },
+    uGsFoot: { value: 0 }, uGsG: { value: blank }, uGsGB: { value: new T.Vector4(0, 0, 1, 1) }, uGsGz: { value: 0 } };
+  let groundTex = null;
+  let mask = null;
   const done = new WeakSet();
   const patch = root => root.traverse(o => {
     if (!o.isMesh || !o.material) return;
@@ -293,13 +335,30 @@ function googleCut(T, tiles, centre, up, radius, [hMin, hMax]) {
       mat.onBeforeCompile = function (sh, r) {
         if (prev) prev.call(this, sh, r);
         Object.assign(sh.uniforms, u);
+        // the map's ground stays as a floor under the capture, pushed to 60 cm below the surveyed ground so
+        // the photographed ground always draws on top and any gap between splats shows ground, not sky
         sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vGsW;')
-          .replace('#include <project_vertex>', '#include <project_vertex>\nvGsW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+          .replace('#include <common>', '#include <common>\nvarying vec3 vGsW,vGsV; uniform float uGsOn,uGsR,uGsFoot,uGsGz; uniform vec3 uGsC,uGsUp,uGsO,uGsE,uGsN; uniform vec4 uGsGB; uniform sampler2D uGsG;')
+          .replace('#include <project_vertex>',
+            'if(uGsOn>0.5&&uGsFoot>0.5){ vec3 w=(modelMatrix*vec4(transformed,1.0)).xyz; vec3 d=w-uGsC; float h=dot(d,uGsUp); vec3 hz=d-h*uGsUp;' +
+            ' if(dot(hz,hz)<uGsR*uGsR){ vec3 q=w-uGsO; vec2 gv=(vec2(dot(q,uGsE),dot(q,uGsN))-uGsGB.xy)/uGsGB.zw;' +
+            '  float gz=(gv.x>=0.0&&gv.y>=0.0&&gv.x<1.0&&gv.y<1.0) ? texture2D(uGsG,gv).r+uGsGz : dot(uGsC-uGsO,uGsUp);' +
+            '  float z=dot(q,uGsUp); if(z<gz+1.2){ float drop=max(0.4,z-(gz-0.6));' +
+            '   transformed-=normalize((inverse(modelMatrix)*vec4(uGsUp,0.0)).xyz)*drop/length((modelMatrix*vec4(1.0,0.0,0.0,0.0)).xyz); } } }\n' +
+            '#include <project_vertex>\nvGsW=(modelMatrix*vec4(transformed,1.0)).xyz; vGsV=mvPosition.xyz;');
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform float uGsOn,uGsR; uniform vec2 uGsH; uniform vec3 uGsC,uGsUp; varying vec3 vGsW;')
+          .replace('#include <common>', '#include <common>\nuniform float uGsOn,uGsR,uGsMOn,uGsFoot,uGsGz; uniform vec2 uGsH; uniform vec3 uGsC,uGsUp,uGsO,uGsE,uGsN; uniform vec4 uGsMB,uGsGB; uniform sampler2D uGsM,uGsG; varying vec3 vGsW,vGsV;')
           .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' +
-            'if(uGsOn>0.5){ vec3 d=vGsW-uGsC; float h=dot(d,uGsUp); vec3 hz=d-h*uGsUp; if(dot(hz,hz)<uGsR*uGsR && h>uGsH.x && h<uGsH.y) discard; }');
+            'if(uGsOn>0.5){ vec3 d=vGsW-uGsC; float h=dot(d,uGsUp); bool inside; bool inMask=false;' +
+            ' vec3 q=vGsW-uGsO; vec2 en=vec2(dot(q,uGsE),dot(q,uGsN));' +
+            ' if(uGsMOn>0.5||uGsFoot>0.5){ vec2 uv=(en-uGsMB.xy)/uGsMB.zw; inMask=uv.x>=0.0&&uv.y>=0.0&&uv.x<1.0&&uv.y<1.0&&texture2D(uGsM,uv).r>0.5; }' +
+            ' if(uGsMOn>0.5){ inside=inMask; }' +
+            ' else { vec3 hz=d-h*uGsUp; inside=dot(hz,hz)<uGsR*uGsR; }' +
+            '  if(inside && uGsFoot>0.5){ vec2 gv=(en-uGsGB.xy)/uGsGB.zw;' +
+            '   float gz=(gv.x>=0.0&&gv.y>=0.0&&gv.x<1.0&&gv.y<1.0) ? texture2D(uGsG,gv).r+uGsGz : dot(uGsC-uGsO,uGsUp);' +
+            '   vec3 nV=normalize(cross(dFdx(vGsV),dFdy(vGsV))); float flat_=abs(dot(nV,normalize((viewMatrix*vec4(uGsUp,0.0)).xyz)));' +
+            '   if(dot(q,uGsUp)<gz+1.0 && flat_>0.85) inside=false; }' +
+            ' if(inside && h>uGsH.x && h<uGsH.y) discard; }');
       };
       mat.needsUpdate = true;
     }
@@ -311,9 +370,35 @@ function googleCut(T, tiles, centre, up, radius, [hMin, hMax]) {
     uniforms: u,
     get on() { return u.uGsOn.value > 0.5; }, set on(v) { u.uGsOn.value = v ? 1 : 0; },
     get value() { return u.uGsOn.value; },
+    get hasMask() { return !!mask; },
+    get maskOn() { return u.uGsMOn.value > 0.5; }, set maskOn(v) { u.uGsMOn.value = v && mask ? 1 : 0; },
+    set foot(v) { u.uGsFoot.value = v && mask && groundTex ? 1 : 0; },   // keep the map's ground outside the mask
+    set groundZ(z) { u.uGsGz.value = z; },
+    setMask(m) {                                       // {x0, y0, cell, nx, ny, bits: base64 of packed rows, south first}
+      if (!m || !m.bits) { mask = null; u.uGsMOn.value = 0; u.uGsFoot.value = 0; return; }
+      const raw = atob(m.bits), cells = new Uint8Array(m.nx*m.ny);
+      for (let k = 0; k < cells.length; k++) cells[k] = (raw.charCodeAt(k >> 3) >> (7 - (k & 7))) & 1 ? 255 : 0;
+      const tex = new T.DataTexture(cells, m.nx, m.ny, T.RedFormat, T.UnsignedByteType);
+      tex.unpackAlignment = 1; tex.magFilter = tex.minFilter = T.NearestFilter; tex.needsUpdate = true;
+      if (u.uGsM.value !== blank) u.uGsM.value.dispose();
+      u.uGsM.value = tex; u.uGsMB.value.set(m.x0, m.y0, m.nx*m.cell, m.ny*m.cell); mask = { ...m, cells };
+      if (groundTex) { groundTex.dispose(); groundTex = null; u.uGsG.value = blank; }
+      if (m.ground && m.ground.data) {                 // surveyed ground heights (LiDAR), capture frame
+        const b = atob(m.ground.data), bytes = new Uint8Array(b.length);
+        for (let k = 0; k < b.length; k++) bytes[k] = b.charCodeAt(k);
+        groundTex = new T.DataTexture(new Float32Array(bytes.buffer), m.ground.nx, m.ground.ny, T.RedFormat, T.FloatType);
+        groundTex.magFilter = groundTex.minFilter = T.NearestFilter; groundTex.needsUpdate = true;
+        u.uGsG.value = groundTex; u.uGsGB.value.set(m.ground.x0, m.ground.y0, m.ground.nx*m.ground.cell, m.ground.ny*m.ground.cell);
+      }
+    },
     contains(p) {
-      const d = p.clone().sub(centre), h = d.dot(up), hz = d.addScaledVector(up, -h).length();
-      return hz < radius && h > u.uGsH.value.x && h < u.uGsH.value.y;
+      const d = p.clone().sub(centre), h = d.dot(up);
+      if (h <= u.uGsH.value.x || h >= u.uGsH.value.y) return false;
+      if (u.uGsMOn.value > 0.5 && mask) {
+        const q = p.clone().sub(frame.O), i = Math.floor((q.dot(frame.east) - mask.x0)/mask.cell), j = Math.floor((q.dot(frame.north) - mask.y0)/mask.cell);
+        return i >= 0 && j >= 0 && i < mask.nx && j < mask.ny && mask.cells[j*mask.nx + i] > 0;
+      }
+      return d.addScaledVector(up, -h).length() < radius;
     },
   };
 }

@@ -78,8 +78,14 @@ STRATA_URL=http://127.0.0.1:8001/ node tools/check-courtyard.mjs
 
 Requires Node 22 or newer. Captures are written to output/courtyard-conditions/. The automated test covers opening, time, rain and turning. Review the images before a presentation.
 
+The private test site at butenai.com/eutopia4d is built and uploaded by `Eutopia-Deploy-Preview.command`. It checks that Cloudflare Access guards the paths before it uploads anything, fingerprints the splat files, and keeps the map token in `.deploy/`, which git ignores.
+
 ### Comparing a new capture with the source
 
 The builder saves the first, middle and last registered source frames and their corresponding camera poses. In **Explore captures**, use **Next camera** and **Show source frame** to compare the texture and geometry with the original take. These are training views; an independent held-out walk is a stronger quality test. The viewer uses an approximate field of view, so this comparison is qualitative.
 
 For an arcade with depth and hidden sides, supply overlapping takes together. For example, add `--also arcade-left.mov --also arcade-return.mov` to the build command. Every take must show common static features. The builder hashes each file, records its frame range, switches reconstruction to unordered matching, and checks pose registration per take. Each take contributes reference images for the viewer.
+
+## Research
+
+The `research/` folder holds the experiments on using national airborne LiDAR as a prior for Gaussian splatting: placement of the park capture, its best-quality build, and controlled training comparisons with repeated runs. See [research/README.md](research/README.md) for the scripts, the results so far and how to reproduce them.

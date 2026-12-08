@@ -305,8 +305,19 @@ var statusEl = $('status');
 function say(t){ statusEl.textContent = t; }
 
 /* ---------------------------------------------------------------- scene */
-var renderer = new THREE.WebGLRenderer({antialias:true, logarithmicDepthBuffer:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+/* Device tier: low (older phones), medium, high. ?tier=low|medium|high overrides; ?lite=1 means low. */
+var TIER = (function(){
+  var q = new URLSearchParams(location.search), t = q.get('tier');
+  if (/^(low|medium|high)$/.test(t || '')) return t;
+  if (q.get('lite') === '1') return 'low';
+  var coarse = matchMedia('(pointer: coarse)').matches, mem = navigator.deviceMemory || 8, cpu = navigator.hardwareConcurrency || 8;
+  if ((coarse && mem <= 4) || mem <= 2 || cpu <= 4) return 'low';
+  if (coarse || mem <= 4) return 'medium';
+  return 'high';
+})();
+window.STRATA_TIER = TIER;
+var renderer = new THREE.WebGLRenderer({antialias: TIER !== 'low', logarithmicDepthBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, {low:1, medium:1.25, high:1.5}[TIER]));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.prepend(renderer.domElement);
@@ -320,7 +331,7 @@ var camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 1, 16000000
 scene.add(camera);
 
 /* Colour grading for the original Run view. Keep foreground detail sharp. */
-var composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, {type:THREE.HalfFloatType, samples:4}));
+var composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, {type:THREE.HalfFloatType, samples: TIER === 'low' ? 0 : 4}));
 composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
 var fxPass = new ShaderPass({
   uniforms:{tDiffuse:{value:null}, uTime:{value:0}, uGrade:{value:0},
@@ -443,7 +454,7 @@ function startTiles(token){
   var draco = new DRACOLoader();
   draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/libs/draco/gltf/');
   tiles.registerPlugin(new GLTFExtensionsPlugin({dracoLoader:draco}));
-  tiles.errorTarget = 2;                 /* lower = sharper; costs more data */
+  tiles.errorTarget = {low:8, medium:4, high:2}[TIER];   /* lower = sharper; costs more data and GPU */
   tiles.group.rotation.x = -Math.PI/2;
   scene.add(tiles.group);
   tiles.setResolutionFromRenderer(camera, renderer);
@@ -1467,7 +1478,13 @@ function prepModel(g, len, mode){
   root.scale.setScalar(s); root.position.set(-ctr.x*s, -box.min.y*s, -ctr.z*s);
   root.traverse(function(o){ if (o.isMesh){ o.frustumCulled = false; if (o.material){ var ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(function(m){ m.envMap = MODELS.env; m.envMapIntensity = 0.5; m.needsUpdate = true; }); } } });
   var holder = new THREE.Group(); holder.add(root);
-  return {root:holder, anims:g.animations || [], size:size.multiplyScalar(s)};
+  /* drop animation tracks for bones this model does not have (e.g. finger tips), so the mixer does not warn for each copy */
+  var nodes = {}; root.traverse(function(o){ nodes[o.name] = 1; nodes[THREE.PropertyBinding.sanitizeNodeName(o.name)] = 1; });
+  var anims = (g.animations || []).map(function(c){
+    var keep = c.tracks.filter(function(t){ try { var n = THREE.PropertyBinding.parseTrackName(t.name).nodeName; return !n || nodes[n]; } catch(e){ return true; } });
+    return keep.length === c.tracks.length ? c : new THREE.AnimationClip(c.name, c.duration, keep);
+  });
+  return {root:holder, anims:anims, size:size.multiplyScalar(s)};
 }
 function loadModels(){
   if (MODELS.promise) return MODELS.promise;
@@ -3530,7 +3547,7 @@ var credEl = $('credits');
 var tok = getToken();
 if (tok){ startTiles(tok); initialFlight(); say('connecting…'); }
 else { showSetup(true); say('waiting for a token'); }
-window.__strata8 = {enterWalk:function(m,p){ return enterWalk(m,p); }, exitWalk:function(){ return exitWalk(); }, get tiles(){ return tiles; }, get TM(){ return TM; }, camera:camera, scene:scene, walk:walk, THREE:THREE, ray:ray, LIFE:LIFE, MODELS:MODELS, YAWOFF:YAWOFF, castL:castL, get controls(){ return controls; }, get FLY(){ return FLY; }, get renderer(){ return renderer; }, TM:TM};
+window.__strata8 = {enterWalk:function(m,p){ return enterWalk(m,p); }, groundAt:function(p, above){ var u = p.clone().normalize(); above = above || 6; ray.set(p.clone().addScaledVector(u, above), u.clone().negate()); ray.far = above + 30; if (!tiles) return []; ray.firstHitOnly = false; var g = ray.intersectObject(tiles.group, true); ray.firstHitOnly = true; var hf = window.__hitFilter; if (hf) g = g.filter(function(x){ return hf(x.point); }); return g.map(function(x){ return x.point.length(); }); }, exitWalk:function(){ return exitWalk(); }, get tiles(){ return tiles; }, get TM(){ return TM; }, camera:camera, scene:scene, walk:walk, THREE:THREE, ray:ray, LIFE:LIFE, MODELS:MODELS, YAWOFF:YAWOFF, castL:castL, get controls(){ return controls; }, get FLY(){ return FLY; }, get renderer(){ return renderer; }, TM:TM};
 /* World button: hand the spot under the camera to OpenGeoWorld (opengeoworld/eutopia.js reads lat, lon, name, r). */
 var OGWR = {group:null, busy:false};
 document.getElementById('ogwroads').addEventListener('click', function(){
@@ -3573,5 +3590,6 @@ $('street').addEventListener('click', function(){
 <script src="strata-perf.js" defer></script>
 <script src="strata8-menu.js" defer></script>
 <script type="module" src="strata8-me.js"></script>
+<script type="module" src="strata8-live.js"></script>
 </body>
 </html>

@@ -47,3 +47,21 @@ me-in/
 me-test-in/
 data/avatar/me.spz
 data/avatar/old/
+
+# private test site build and its map token
+.deploy/
+
+# backups of any file type, local caches and reference photos
+*.before-*.*
+target/
+data/refs/
+captures/*/geo.[0-9].json
+
+# research outputs (renders, Difix images, logs): large, rebuilt by the research scripts
+research/novel/renders/
+research/novel/fixed/
+research/novel/masks/
+research/novel/previews/
+research/difix-test/in/
+research/difix-test/out/
+research/**/*.log

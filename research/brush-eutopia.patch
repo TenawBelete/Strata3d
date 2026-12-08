@@ -1,0 +1,189 @@
+diff --git a/crates/brush-train/src/config.rs b/crates/brush-train/src/config.rs
+index 68df1f0e..29e32c47 100644
+--- a/crates/brush-train/src/config.rs
++++ b/crates/brush-train/src/config.rs
+@@ -87,6 +87,31 @@ pub struct TrainConfig {
+ 
+     #[arg(long, help_heading = "Refine options", default_value = "0.0")]
+     pub lpips_loss_weight: f32,
++
++    /// Eutopia4D: free-space grid made from survey LiDAR (f32 file: header, then heights).
++    /// At each refine, splats above the surveyed top surface plus the margin are pruned.
++    #[arg(long, help_heading = "Training options")]
++    #[serde(default)]
++    pub freespace_grid: Option<String>,
++
++    /// Eutopia4D: margin in metres above the surveyed top surface before a splat counts as in free space.
++    #[arg(long, help_heading = "Training options", default_value = "1.0")]
++    #[serde(default = "default_freespace_margin")]
++    pub freespace_margin: f32,
++
++    /// Eutopia4D: coarse-to-fine training. For this fraction of the run the images are trained at reduced
++    /// resolution: a quarter for the first half of it, half for the second half, then full. 0 turns it off.
++    #[arg(long, help_heading = "Training options", default_value = "0.0")]
++    #[serde(default = "default_zero")]
++    pub coarse_to_fine: f32,
++}
++
++fn default_zero() -> f32 {
++    0.0
++}
++
++fn default_freespace_margin() -> f32 {
++    1.0
+ }
+ 
+ impl Default for TrainConfig {
+diff --git a/crates/brush-train/src/train.rs b/crates/brush-train/src/train.rs
+index 47aa0710..138698a3 100644
+--- a/crates/brush-train/src/train.rs
++++ b/crates/brush-train/src/train.rs
+@@ -55,6 +55,8 @@ pub struct SplatTrainer {
+ 
+     bounds: BoundingBox,
+ 
++    freespace: Option<FreeSpace>,
++
+     #[cfg(not(target_family = "wasm"))]
+     lpips: Option<lpips::LpipsModel<DiffBackend>>,
+ }
+@@ -63,12 +65,75 @@ fn inv_sigmoid<B: Backend>(x: Tensor<B, 1>) -> Tensor<B, 1> {
+     (x.clone() / (1.0f32 - x)).log()
+ }
+ 
++/// Eutopia4D: box-filter an [h, w, c] image down by an integer factor (edges cropped to a multiple of it).
++fn downsample(img: Tensor<DiffBackend, 3>, f: usize) -> Tensor<DiffBackend, 3> {
++    let [h, w, c] = img.dims();
++    let (h2, w2) = (h / f * f, w / f * f);
++    img.slice(s![0..h2, 0..w2, ..])
++        .reshape([h2 / f, f, w2 / f, f, c])
++        .mean_dim(3)
++        .mean_dim(1)
++        .reshape([h2 / f, w2 / f, c])
++}
++
+ fn create_default_optimizer() -> OptimizerType {
+     AdamScaledConfig::new().with_epsilon(1e-15).init()
+ }
+ 
+ const BOUND_PERCENTILE: f32 = 0.75;
+ 
++/// Eutopia4D: surveyed free space. A height grid of the top surface (first returns of airborne LiDAR)
++/// in a local metric frame E = A * x + t, where x is the reconstruction frame.
++struct FreeSpace {
++    at: Tensor<MainBackend, 2>,
++    t: Tensor<MainBackend, 2>,
++    heights: Tensor<MainBackend, 1>,
++    nx: usize,
++    ny: usize,
++    x0: f32,
++    y0: f32,
++    cell: f32,
++    margin: f32,
++}
++
++impl FreeSpace {
++    fn load(path: &str, margin: f32, device: &WgpuDevice) -> Self {
++        let bytes = std::fs::read(path).expect("free-space grid not readable");
++        let f: Vec<f32> = bytes
++            .chunks_exact(4)
++            .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
++            .collect();
++        let (nx, ny) = (f[0] as usize, f[1] as usize);
++        let at = Tensor::<MainBackend, 1>::from_floats(&f[5..14], device)
++            .reshape([3, 3])
++            .transpose();
++        let t = Tensor::<MainBackend, 1>::from_floats(&f[14..17], device).reshape([1, 3]);
++        let heights = Tensor::<MainBackend, 1>::from_floats(&f[17..17 + nx * ny], device);
++        eprintln!("free space: grid {nx} x {ny}, cell {} m, margin {margin} m", f[4]);
++        Self { at, t, heights, nx, ny, x0: f[2], y0: f[3], cell: f[4], margin }
++    }
++
++    fn mask(&self, means: Tensor<MainBackend, 2>) -> Tensor<MainBackend, 1, Bool> {
++        let e = means.matmul(self.at.clone()) + self.t.clone();
++        let ex: Tensor<MainBackend, 1> = e.clone().slice(s![.., 0..1]).squeeze(1);
++        let ey: Tensor<MainBackend, 1> = e.clone().slice(s![.., 1..2]).squeeze(1);
++        let ez: Tensor<MainBackend, 1> = e.slice(s![.., 2..3]).squeeze(1);
++        let fx = ((ex - self.x0) / self.cell).floor();
++        let fy = ((ey - self.y0) / self.cell).floor();
++        let inside = fx
++            .clone()
++            .greater_equal_elem(0.0)
++            .bool_and(fx.clone().lower_elem(self.nx as f32))
++            .bool_and(fy.clone().greater_equal_elem(0.0))
++            .bool_and(fy.clone().lower_elem(self.ny as f32));
++        let idx = (fy.clamp(0.0, (self.ny - 1) as f32) * (self.nx as f32)
++            + fx.clamp(0.0, (self.nx - 1) as f32))
++        .int();
++        let h = self.heights.clone().select(0, idx);
++        inside.bool_and(ez.greater(h + self.margin))
++    }
++}
++
+ impl SplatTrainer {
+     pub async fn new<B: Backend>(
+         config: &TrainConfig,
+@@ -94,6 +159,10 @@ impl SplatTrainer {
+             refine_record: None,
+             ssim,
+             bounds,
++            freespace: config
++                .freespace_grid
++                .as_ref()
++                .map(|p| FreeSpace::load(p, config.freespace_margin, device)),
+             #[cfg(not(target_family = "wasm"))]
+             lpips: (config.lpips_loss_weight > 0.0).then(|| lpips::load_vgg_lpips(device)),
+         }
+@@ -109,7 +178,18 @@ impl SplatTrainer {
+ 
+         let mut splats = splats;
+ 
+-        let [img_h, img_w, _] = batch.img_tensor.dims();
++        // Eutopia4D: coarse-to-fine resolution schedule (off when coarse_to_fine is 0).
++        let factor = {
++            let p = self.config.coarse_to_fine;
++            let t = iter as f32 / self.config.total_steps as f32;
++            if p > 0.0 && t < p * 0.5 { 4 } else if p > 0.0 && t < p { 2 } else { 1 }
++        };
++        let gt_img = if factor > 1 {
++            downsample(batch.img_tensor.clone(), factor)
++        } else {
++            batch.img_tensor.clone()
++        };
++        let [img_h, img_w, _] = gt_img.dims();
+         let camera = &batch.camera;
+ 
+         let (pred_image, aux, refine_weight_holder) = trace_span!("Forward").in_scope(|| {
+@@ -147,7 +227,7 @@ impl SplatTrainer {
+         let num_intersections = aux.num_intersections().inner();
+ 
+         let pred_rgb = pred_image.clone().slice(s![.., .., 0..3]);
+-        let gt_rgb = batch.img_tensor.clone().slice(s![.., .., 0..3]);
++        let gt_rgb = gt_img.clone().slice(s![.., .., 0..3]);
+         let visible: Tensor<_, 1> = Tensor::from_primitive(TensorPrimitive::Float(aux.visible));
+ 
+         let loss = trace_span!("Calculate losses").in_scope(|| {
+@@ -161,7 +241,7 @@ impl SplatTrainer {
+             };
+ 
+             let total_err = if batch.has_alpha() {
+-                let alpha_input = batch.img_tensor.clone().slice(s![.., .., 3..4]);
++                let alpha_input = gt_img.clone().slice(s![.., .., 3..4]);
+ 
+                 if batch.alpha_is_mask {
+                     total_err * alpha_input
+@@ -376,7 +456,13 @@ impl SplatTrainer {
+             .greater_elem(self.bounds.median_size() * 10.0)
+             .any_dim(1)
+             .squeeze(1);
+-        let prune_mask = alpha_mask.bool_or(scale_mask).bool_or(bound_mask);
++        let mut prune_mask = alpha_mask.bool_or(scale_mask).bool_or(bound_mask);
++        if let Some(fs) = &self.freespace {
++            let fs_mask = fs.mask(splats.means.val().inner());
++            let carved = fs_mask.clone().int().sum().into_scalar_async().await;
++            eprintln!("free space: pruning {carved} splats at step {iter}");
++            prune_mask = prune_mask.bool_or(fs_mask);
++        }
+ 
+         let (mut splats, refiner, pruned_count) =
+             prune_points(splats, &mut record, refiner, prune_mask).await;

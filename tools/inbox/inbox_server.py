@@ -5,14 +5,16 @@
 
 The phone sends photos one by one into captures-in/<capture>/, then asks for the pipeline to run
 (Eutopia-Capture.command, headless) and follows its progress. Every request must carry the pairing code
-(header X-Eutopia-Code), shown here at start-up and kept in .inbox-code. Only JPEG photos are accepted,
-only into captures-in/, at most 40 MB each; one pipeline runs at a time."""
+(header X-Eutopia-Code), shown here at start-up and kept in .inbox-code. Accepted, only into captures-in/:
+JPEG photos (40 MB each), walk-and-film videos .mp4/.mov (4 GB each, streamed to disk) and the app's
+track.json (GPS along the walk, 2 MB). One pipeline runs at a time."""
 import argparse
 import hmac
 import json
 import os
 import re
 import secrets
+import shutil
 import socket
 import subprocess
 import threading
@@ -23,13 +25,13 @@ from urllib.parse import parse_qs, urlsplit
 ROOT = Path(__file__).resolve().parents[2]
 INBOX = ROOT / 'captures-in'
 CODE_FILE = ROOT / '.inbox-code'
-MAX_BYTES = 40*1024*1024
 NAME = re.compile(r'^[a-z0-9][a-z0-9-]{0,63}$')
-FILE = re.compile(r'^[A-Za-z0-9_.-]{1,80}\.jpe?g$', re.I)
+FILE = re.compile(r'^[A-Za-z0-9_.-]{1,80}\.(jpe?g|mp4|mov|json)$', re.I)
+LIMIT = {'jpg': 40*1024*1024, 'jpeg': 40*1024*1024, 'mp4': 4*1024**3, 'mov': 4*1024**3, 'json': 2*1024*1024}
 RUN = {'proc': None, 'capture': None}
 LOCK = threading.Lock()
-STAGES = ['1/5', '2/5', '3/5', '4/5', '5/5']
-PLAIN = {'1/5': 'Checking the photos', '2/5': 'Finding where each photo was taken',
+STAGES = ['0/5', '1/5', '2/5', '3/5', '4/5', '5/5']
+PLAIN = {'0/5': 'Picking the sharpest frames from your video', '1/5': 'Checking the photos', '2/5': 'Finding where each photo was taken',
          '3/5': 'Placing it on the map', '4/5': 'Training the 3D model on the Mac (this is the long part)',
          '5/5': 'Cleaning and compressing'}
 
@@ -56,8 +58,11 @@ def status(capture):
     log = ROOT / '.splat' / capture / 'pipeline.log'
     running = RUN['proc'] is not None and RUN['proc'].poll() is None and RUN['capture'] == capture
     if not log.exists():
-        photos = len(list((INBOX / capture).glob('*.jp*g'))) if (INBOX / capture).is_dir() else 0
-        return {'stage': 0, 'message': 'Waiting to start · %d photos on the Mac' % photos, 'done': False, 'error': False}
+        folder = INBOX / capture
+        photos = len(list(folder.glob('*.jp*g'))) if folder.is_dir() else 0
+        videos = len([v for v in folder.iterdir() if v.suffix.lower() in ('.mp4', '.mov')]) if folder.is_dir() else 0
+        what = '%d video%s' % (videos, '' if videos == 1 else 's') if videos else '%d photos' % photos
+        return {'stage': 0, 'message': 'Waiting to start · %s on the Mac' % what, 'done': False, 'error': False}
     text = log.read_text(errors='replace')
     if ': start (' in text:                      # only the latest run counts
         text = text[text.rfind(': start ('):]
@@ -68,11 +73,12 @@ def status(capture):
         ver = [l for l in text.splitlines() if l.startswith('VERSION')]
         return {'stage': 5, 'message': 'On the map ✓ ' + (ver[-1].split(':', 1)[0].replace('VERSION ', '') if ver else ''),
                 'done': True, 'error': False}
-    stage = max([i + 1 for i, s in enumerate(STAGES) if (' ' + s + ':') in text] or [0])
-    msg = PLAIN.get(STAGES[stage - 1], 'Starting') if stage else 'Starting'
-    if not running and stage:
+    seen = [i for i, s in enumerate(STAGES) if (' ' + s + ':') in text]
+    stage = max(seen) if seen else -1                # 0 = frames from video, 1..5 = the usual steps
+    msg = PLAIN[STAGES[stage]] if stage >= 0 else 'Starting'
+    if not running and stage >= 0:
         msg += ' (stopped — start again to continue)'
-    return {'stage': stage, 'message': '%s · step %d of 5' % (msg, max(stage, 1)), 'done': False, 'error': False}
+    return {'stage': max(stage, 0), 'message': '%s · step %d of 5' % (msg, max(stage, 1)), 'done': False, 'error': False}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -124,14 +130,33 @@ class Handler(BaseHTTPRequestHandler):
             return
         fname = q.get('file', '')
         size = int(self.headers.get('Content-Length', '0') or 0)
-        if not FILE.match(fname) or not 0 < size <= MAX_BYTES:
-            return self.reply(400, {'message': 'Only JPEG photos up to 40 MB'})
+        kind = fname.rsplit('.', 1)[-1].lower() if FILE.match(fname) else ''
+        if not kind or not 0 < size <= LIMIT[kind] or (kind == 'json' and fname != 'track.json'):
+            return self.reply(400, {'message': 'Only photos (JPEG, 40 MB), videos (MP4/MOV, 4 GB) and track.json'})
+        if shutil.disk_usage(ROOT).free < size + 2*1024**3:
+            return self.reply(507, {'message': 'Not enough free space on the Mac'})
         folder = INBOX / name; folder.mkdir(parents=True, exist_ok=True)
-        data = self.rfile.read(size)
-        if not data.startswith(b'\xff\xd8'):
-            return self.reply(400, {'message': 'Not a JPEG photo'})
-        tmp = folder / ('.' + fname + '.part'); tmp.write_bytes(data); tmp.replace(folder / fname)
-        self.reply(200, {'ok': True, 'photos': len(list(folder.glob('*.jp*g')))})
+        tmp = folder / ('.' + fname + '.part'); left = size; head = b''
+        try:
+            with open(tmp, 'wb') as out:                 # streamed: a 2 GB video never sits in memory
+                while left:
+                    chunk = self.rfile.read(min(1 << 20, left))
+                    if not chunk:
+                        raise ConnectionError('upload cut off')
+                    if len(head) < 16:
+                        head += chunk[:16]
+                    out.write(chunk); left -= len(chunk)
+            ok = {'jpg': head.startswith(b'\xff\xd8'), 'jpeg': head.startswith(b'\xff\xd8'),
+                  'mp4': head[4:8] == b'ftyp', 'mov': head[4:8] in (b'ftyp', b'moov', b'wide', b'mdat')}.get(kind)
+            if kind == 'json':
+                json.loads(tmp.read_text()); ok = True
+            if not ok:
+                tmp.unlink(); return self.reply(400, {'message': 'That file is not what its name says'})
+            tmp.replace(folder / fname)
+        except (ConnectionError, ValueError, OSError) as e:
+            tmp.unlink(missing_ok=True); return self.reply(400, {'message': 'Upload failed: %s' % e})
+        self.reply(200, {'ok': True, 'photos': len(list(folder.glob('*.jp*g'))),
+                         'videos': len([v for v in folder.iterdir() if v.suffix.lower() in ('.mp4', '.mov')])})
 
     def do_POST(self):
         path, q = self.query()
@@ -143,7 +168,7 @@ class Handler(BaseHTTPRequestHandler):
         if not name:
             return
         if not (INBOX / name).is_dir():
-            return self.reply(404, {'message': 'No photos for this capture yet'})
+            return self.reply(404, {'message': 'Nothing uploaded for this capture yet'})
         steps = '7000' if q.get('quality') == 'preview' else '30000'
         with LOCK:
             if RUN['proc'] is not None and RUN['proc'].poll() is None:
